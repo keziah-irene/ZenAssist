@@ -1,0 +1,44 @@
+"""API tests for GET /health and POST /ask."""
+
+import sys
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # import app/ from any directory
+
+from app.main import app  # noqa: E402
+
+client = TestClient(app)
+
+STUB_RESPONSE = {
+    "answer": "[stub] Not implemented yet.",
+    "citations": [],
+    "confidence": "low",
+    "abstained": True,
+}
+
+
+def test_health_returns_ok() -> None:
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_ask_valid_question_returns_stub_answer() -> None:
+    response = client.post("/ask", json={"text": "How many days of annual leave do I get?"})
+
+    assert response.status_code == 200
+    assert response.json() == STUB_RESPONSE
+
+
+def test_ask_empty_question_returns_422() -> None:
+    response = client.post("/ask", json={"text": ""})
+
+    assert response.status_code == 422
+    errors = response.json()["detail"]
+    assert len(errors) == 1
+    assert errors[0]["loc"] == ["body", "text"]
+    assert errors[0]["type"] == "value_error"
+    assert "must not be empty or whitespace only" in errors[0]["msg"]
