@@ -48,7 +48,8 @@ def load_json(path: Path) -> dict[str, Any]:
     except json.JSONDecodeError as error:
         raise ValueError(f"Invalid JSON ({error.msg} at line {error.lineno})") from error
     if not isinstance(data, dict):
-        raise ValueError("JSON document must be an object")
+        # Bad file content, not a wrong argument; load_documents() catches ValueError.
+        raise ValueError("JSON document must be an object")  # noqa: TRY004
     return build_record(data, str(data.get("content", "")), path)
 
 
