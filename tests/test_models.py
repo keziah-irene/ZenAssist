@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # import app/ from any directory
 
-from app.models import Answer  # noqa: E402
+from app.models import Answer, Document, Question  # noqa: E402
 
 
 def assert_single_error(
@@ -125,3 +125,65 @@ def test_invalid_citation_missing_section() -> None:
         Answer(answer="You get 18 days of annual leave.", citations=[{"doc_id": "POL-HR-001"}], confidence="high")
 
     assert_single_error(exc_info.value, ("citations", 0, "section"), "missing", "Field required")
+
+
+# ---------- Document ----------
+
+VALID_DOCUMENT = {
+    "doc_id": "POL-TEST-001",
+    "title": "Test Policy",
+    "owner": "Test Team",
+    "version": "1.0",
+    "source_file": "POL-TEST-001.md",
+    "type": "md",
+    "char_count": 100,
+}
+
+
+def test_invalid_document_type() -> None:
+    with pytest.raises(ValidationError) as exc_info:
+        Document(**{**VALID_DOCUMENT, "type": "xlsx"})
+
+    assert_single_error(exc_info.value, ("type",), "literal_error", "'md' or 'json'")
+
+
+def test_invalid_document_negative_char_count() -> None:
+    with pytest.raises(ValidationError) as exc_info:
+        Document(**{**VALID_DOCUMENT, "char_count": -1})
+
+    assert_single_error(
+        exc_info.value, ("char_count",), "greater_than_equal", "greater than or equal to 0"
+    )
+
+
+# ---------- Question ----------
+
+
+def test_valid_question_trimmed_and_asked_by_defaults_to_none() -> None:
+    question = Question(text="  How many leave days?  ")
+
+    assert question.text == "How many leave days?"
+    assert question.asked_by is None
+
+
+def test_valid_question_with_asked_by() -> None:
+    question = Question(text="How many leave days?", asked_by="Test User")
+
+    assert question.asked_by == "Test User"
+
+
+def test_invalid_question_too_short_after_trimming() -> None:
+    with pytest.raises(ValidationError) as exc_info:
+        Question(text="  ab  ")
+
+    assert_single_error(exc_info.value, ("text",), "value_error", "must be at least 3 characters")
+
+
+@pytest.mark.parametrize("asked_by", ["", "   "])
+def test_invalid_question_blank_asked_by(asked_by: str) -> None:
+    with pytest.raises(ValidationError) as exc_info:
+        Question(text="How many leave days?", asked_by=asked_by)
+
+    assert_single_error(
+        exc_info.value, ("asked_by",), "value_error", "must not be empty or whitespace only"
+    )
