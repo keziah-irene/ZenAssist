@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # import app/ from any directory
 
-from app.models import Answer, Document, Question  # noqa: E402
+from app.models import Answer, Document, Question
 
 
 def assert_single_error(

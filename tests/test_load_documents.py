@@ -14,8 +14,8 @@ from pydantic import ValidationError
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))  # so loader.py and app/ import from any working directory
 
-from app.models import Document  # noqa: E402
-from loader import load_documents  # noqa: E402
+from app.models import Document
+from loader import load_documents
 
 POLICY_DIR = PROJECT_ROOT / "data" / "policies"
 
