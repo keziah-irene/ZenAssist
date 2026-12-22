@@ -49,9 +49,14 @@ class ClientConfig:
     model: str
 
 
-def load_config() -> ClientConfig:
-    """Read required settings from the environment, failing clearly if any are missing."""
-    values = {name: os.getenv(name, "").strip() for name in REQUIRED_ENV_VARS}
+def load_config(model: str | None = None) -> ClientConfig:
+    """Read required settings from the environment, failing clearly if any are missing.
+
+    If model is given it overrides CLAUDE_MODEL, which is then not required.
+    """
+    model = (model or "").strip() or None
+    names = [n for n in REQUIRED_ENV_VARS if not (model and n == "CLAUDE_MODEL")]
+    values = {name: os.getenv(name, "").strip() for name in names}
     missing = [name for name, value in values.items() if not value]
     if missing:
         raise ClaudeClientError(
@@ -61,7 +66,7 @@ def load_config() -> ClientConfig:
     return ClientConfig(
         api_key=values["OPENROUTER_API_KEY"],
         base_url=values["OPENROUTER_BASE_URL"],
-        model=values["CLAUDE_MODEL"],
+        model=model or values["CLAUDE_MODEL"],
     )
 
 
@@ -79,17 +84,21 @@ def build_messages(question: str) -> list[dict[str, str]]:
 
 
 def ask_model(
-    question: str, temperature: float = 0, max_tokens: int = DEFAULT_MAX_TOKENS
+    question: str,
+    temperature: float = 0,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
+    model: str | None = None,
 ) -> ModelResponse:
-    """Send a question to the configured model and return answer and token counts.
+    """Send a question to the model and return answer and token counts.
 
-    max_tokens caps the reply; without it OpenRouter reserves the model's full
-    output limit against your credits.
+    model overrides CLAUDE_MODEL for this call (pass a value read from the
+    environment, e.g. FAST_MODEL). max_tokens caps the reply; without it
+    OpenRouter reserves the model's full output limit against your credits.
     """
     if not question or not question.strip():
         raise ClaudeClientError("Question must not be empty.")
 
-    config = load_config()
+    config = load_config(model)
     client = build_client(config)
 
     try:

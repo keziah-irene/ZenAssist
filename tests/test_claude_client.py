@@ -64,6 +64,15 @@ def test_ask_model_returns_answer_and_tokens(env: None) -> None:
     assert kwargs["messages"][1] == {"role": "user", "content": "Annual leave?"}
 
 
+def test_model_argument_overrides_env(env: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("CLAUDE_MODEL")
+    fake = MagicMock()
+    fake.chat.completions.create.return_value = _completion("ok", 1, 1)
+    with patch.object(claude_client, "build_client", return_value=fake):
+        ask_model("Q?", model="other/model")
+    assert fake.chat.completions.create.call_args.kwargs["model"] == "other/model"
+
+
 def test_ask_model_wraps_api_error(env: None) -> None:
     request = httpx.Request("POST", ENV["OPENROUTER_BASE_URL"])
     error = APIStatusError(
