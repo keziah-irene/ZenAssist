@@ -128,3 +128,32 @@ def test_ask_model_wraps_api_error(env: None) -> None:
 def test_ask_model_rejects_empty_question(env: None) -> None:
     with pytest.raises(ClaudeClientError, match="empty"):
         ask_model("   ")
+
+
+# ---------- request timeout (MODEL_TIMEOUT_SECONDS) ----------
+
+
+def test_timeout_defaults_to_30_seconds(env: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(claude_client.TIMEOUT_ENV_VAR, raising=False)
+
+    assert load_config().timeout_seconds == claude_client.DEFAULT_TIMEOUT_SECONDS == 30.0
+
+
+def test_timeout_read_from_environment(env: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(claude_client.TIMEOUT_ENV_VAR, " 12.5 ")
+
+    assert load_config().timeout_seconds == 12.5
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "abc", "inf", "nan"])
+def test_invalid_timeout_rejected(env: None, monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    monkeypatch.setenv(claude_client.TIMEOUT_ENV_VAR, value)
+
+    with pytest.raises(ClaudeClientError, match="MODEL_TIMEOUT_SECONDS must be a positive number"):
+        load_config()
+
+
+def test_build_client_uses_timeout(env: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(claude_client.TIMEOUT_ENV_VAR, "7")
+
+    assert claude_client.build_client(load_config()).timeout == 7.0

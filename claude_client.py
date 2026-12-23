@@ -5,6 +5,7 @@ Configuration comes from environment variables (loaded from .env):
     OPENROUTER_API_KEY   - OpenRouter API key (required)
     OPENROUTER_BASE_URL  - e.g. https://openrouter.ai/api/v1 (required)
     CLAUDE_MODEL         - OpenRouter model ID (required)
+    MODEL_TIMEOUT_SECONDS - per-request timeout in seconds (optional, default 30)
 """
 
 from __future__ import annotations
@@ -23,6 +24,9 @@ SYSTEM_PROMPT = (
 )
 
 DEFAULT_MAX_TOKENS = 500
+# Without a timeout the OpenAI SDK waits up to 600 s, which would leave callers hanging.
+DEFAULT_TIMEOUT_SECONDS = 30.0
+TIMEOUT_ENV_VAR = "MODEL_TIMEOUT_SECONDS"
 
 REQUIRED_ENV_VARS =("OPENROUTER_API_KEY", "OPENROUTER_BASE_URL", "CLAUDE_MODEL")
 
@@ -56,6 +60,7 @@ class ClientConfig:
     api_key: str
     base_url: str
     model: str
+    timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
 
 
 def load_config(model: str | None = None) -> ClientConfig:
@@ -76,12 +81,27 @@ def load_config(model: str | None = None) -> ClientConfig:
         api_key=values["OPENROUTER_API_KEY"],
         base_url=values["OPENROUTER_BASE_URL"],
         model=model or values["CLAUDE_MODEL"],
+        timeout_seconds=load_timeout(),
     )
+
+
+def load_timeout() -> float:
+    """Read MODEL_TIMEOUT_SECONDS (a positive number), or use the default when unset."""
+    raw = os.getenv(TIMEOUT_ENV_VAR, "").strip()
+    if not raw:
+        return DEFAULT_TIMEOUT_SECONDS
+    try:
+        timeout = float(raw)
+    except ValueError:
+        timeout = 0.0
+    if not 0 < timeout < float("inf"):
+        raise ClaudeClientError(f"{TIMEOUT_ENV_VAR} must be a positive number of seconds.")
+    return timeout
 
 
 def build_client(config: ClientConfig) -> OpenAI:
     """Create an OpenAI SDK client pointed at OpenRouter."""
-    return OpenAI(api_key=config.api_key, base_url=config.base_url)
+    return OpenAI(api_key=config.api_key, base_url=config.base_url, timeout=config.timeout_seconds)
 
 
 def build_messages(question: str, system_prompt: str | None = None) -> list[dict[str, str]]:
