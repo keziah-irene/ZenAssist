@@ -1,0 +1,37 @@
+{
+  "description": "An answer to a question, with supporting policy citations.",
+  "properties": {
+    "abstained": {
+      "default": false,
+      "title": "Abstained",
+      "type": "boolean"
+    },
+    "answer": {
+      "title": "Answer",
+      "type": "string"
+    },
+    "citations": {
+      "description": "doc_ids of the policies used",
+      "items": {
+        "type": "string"
+      },
+      "title": "Citations",
+      "type": "array"
+    },
+    "confidence": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "Confidence",
+      "type": "string"
+    }
+  },
+  "required": [
+    "answer",
+    "confidence"
+  ],
+  "title": "Answer",
+  "type": "object"
+}
