@@ -1,14 +1,38 @@
 # ZenAssist – Model Selection Note
 
-**For:** ZenAssist architecture review · **Date:** 2026-12-22 · **Status:** Provisional recommendation
+**For:** ZenAssist architecture review · **Date:** 2026-12-22 · **Updated:** 2026-12-23 (Day 8) · **Status:** Decision updated: `FAST_MODEL` (Haiku); confirm after RAG
 
-**Evidence:** [temperature_results.md](temperature_results.md), [day6_experiments.md](day6_experiments.md), [model_comparison.md](model_comparison.md). All runs went through OpenRouter, with no policy context and a 500-token output cap. Every run used the same system prompt, which tells the model to say it doesn't know rather than guess.
+**Evidence:** [temperature_results.md](temperature_results.md), [day6_experiments.md](day6_experiments.md), [model_comparison.md](model_comparison.md), and for the Day 8 update [day8_results.md](day8_results.md). The Day 6 runs went through OpenRouter, with no policy context and a 500-token output cap. Every run used the same system prompt, which tells the model to say it doesn't know rather than guess.
 
 ## 1. Recommendation
 
-**Use `CAPABLE_MODEL` (`anthropic/claude-sonnet-5.6`) as the provisional default.** In our comparison it gave equally safe answers with about 47% fewer output tokens, at similar latency.
+**Day 8 update: use `FAST_MODEL` (`anthropic/claude-haiku-5.5`) as the default answering model.** `CLAUDE_MODEL` is now set to this model.
 
-**This is not evidence that it answers policy questions more accurately.** Neither model was given policy content, so accuracy wasn't measured. Confirm the choice once RAG is in place (section 5).
+Why the decision changed:
+- **It meets the Day 8 requirement with context.** In the 20-question structured-output run, every answer passed the `Answer` model on the first try (20/20, no retries, no fallback). See section 1a.
+- **Its answers were accurate and short when given policy context.** All 17 answerable questions cited the expected policy section, and all 3 unanswerable questions abstained with the exact not-found text. Answers were 6–36 words.
+- **Cost.** Haiku is the lower-priced model, and the project's OpenRouter credit ran out during Day 8 testing. Per-token prices were not recorded, so no cost figure is given here.
+- **The Day 6 reason for Sonnet no longer applies.** Sonnet was chosen for shorter answers without context. With context and the 80-word rule, Haiku's answers were already short.
+
+**Limits of this evidence:**
+- Sonnet was not run on the Day 8 questions, so this shows Haiku is good enough, not that it is better than Sonnet.
+- Each question ran once, and the context was supplied by hand rather than retrieved.
+- Confirm the choice on the Day 13 golden set once RAG is in place (section 5). Switch back to Sonnet if Haiku's accuracy or citations fall short there.
+
+**Day 6 decision (superseded):** use `CAPABLE_MODEL` (`anthropic/claude-sonnet-5.6`) as the provisional default. In the no-context comparison it gave equally safe answers with about 47% fewer output tokens, at similar latency. That was not evidence of better accuracy, because neither model was given policy content.
+
+## 1a. Day 8 evidence (with context)
+
+20 questions through `app/structured_output.py`. Model `anthropic/claude-haiku-5.5`, temperature 0, max_tokens 500, policy sections supplied as context. Q1–Q13 are from Appendix B of the guide; Q15–Q21 cover the other policies.
+
+| Metric | Result |
+|---|---|
+| Valid first try | 20/20 (100%) |
+| Valid after retry | 0 |
+| Failed (fallback used) | 0 |
+| Answerable questions citing the expected section | 17/17 |
+| Unanswerable questions with the exact not-found text | 3/3 |
+| Answer length | 6–36 words |
 
 ## 2. Faster vs. more capable model
 
@@ -49,7 +73,7 @@ The five questions had answers that can be checked in `data/policies/`, such as 
 - **RAG addresses both problems.** It retrieves the relevant policy section, passes it as context and requires a citation (e.g. POL-HR-001 §1.1). That lets the model answer correctly and lets employees check the source.
 
 **Next steps:**
-1. Re-run the five questions with retrieved context and score accuracy and citations for both models.
+1. Re-run the questions with retrieved context and score accuracy and citations for both models (Day 13 golden set). This confirms or reverses the Day 8 switch to Haiku.
 2. Run a no-guardrail test to measure how often each model invents answers.
 3. Repeat each question at least 5 times before drawing conclusions about latency.
 
