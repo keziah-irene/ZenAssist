@@ -51,6 +51,9 @@ MAX_RETRY_AFTER_SECONDS = 30.0
 RETRYABLE_STATUS_CODES = {408, 429}  # plus every 5xx
 SERVER_ERROR_MIN = 500
 
+# Anthropic prompt caching through OpenRouter: default 5-minute cache.
+CACHE_CONTROL = {"type": "ephemeral"}
+
 REQUIRED_ENV_VARS =("OPENROUTER_API_KEY", "OPENROUTER_BASE_URL", "CLAUDE_MODEL")
 
 
@@ -75,6 +78,10 @@ class ModelResponse:
     native_finish_reason: str | None = None
     refusal: str | None = None
     model: str = ""  # model that served the call (as reported by the API)
+    # Prompt-cache usage from usage.prompt_tokens_details. None means the provider did not
+    # report it, so it is unknown whether caching happened. Both are included in input_tokens.
+    cache_read_tokens: int | None = None
+    cache_write_tokens: int | None = None
 
 
 @dataclass(frozen=True)
@@ -220,12 +227,22 @@ def create_with_retries(client: OpenAI, **request: Any) -> Any:
     raise AssertionError("unreachable")  # the loop always returns or raises
 
 
-def build_messages(question: str, system_prompt: str | None = None) -> list[dict[str, str]]:
-    """Build the chat messages: system prompt (default HR prompt) plus the user's question."""
-    return [
-        {"role": "system", "content": system_prompt or SYSTEM_PROMPT},
-        {"role": "user", "content": question},
-    ]
+def build_messages(
+    question: str, system_prompt: str | None = None, cache_system_prompt: bool = False
+) -> list[dict[str, Any]]:
+    """Build the chat messages: system prompt (default HR prompt) plus the user's question.
+
+    With cache_system_prompt, the system prompt is sent as a content block marked with
+    cache_control (OpenRouter's format for Anthropic prompt caching). Everything up to
+    that mark is cached; the user message (question and context) comes after it, so it
+    is never part of the cached prefix. Only use this for a system prompt that is
+    identical on every call: any change means a new cache entry.
+    """
+    text = system_prompt or SYSTEM_PROMPT
+    system: dict[str, Any] = {"role": "system", "content": text}
+    if cache_system_prompt:
+        system["content"] = [{"type": "text", "text": text, "cache_control": CACHE_CONTROL}]
+    return [system, {"role": "user", "content": question}]
 
 
 def ask_model(
@@ -234,6 +251,7 @@ def ask_model(
     max_tokens: int = DEFAULT_MAX_TOKENS,
     model: str | None = None,
     system_prompt: str | None = None,
+    cache_system_prompt: bool = False,
 ) -> ModelResponse:
     """Send a question to the model and return answer and token counts.
 
@@ -241,6 +259,8 @@ def ask_model(
     environment, e.g. FAST_MODEL). system_prompt replaces the default HR
     system prompt for this call. max_tokens caps the reply; without it
     OpenRouter reserves the model's full output limit against your credits.
+    cache_system_prompt marks the system prompt for prompt caching; whether it was
+    actually cached is reported in cache_read_tokens / cache_write_tokens.
     """
     if not question or not question.strip():
         raise ClaudeClientError("Question must not be empty.")
@@ -252,7 +272,7 @@ def ask_model(
         completion = create_with_retries(
             client,
             model=config.model,
-            messages=build_messages(question, system_prompt),  # type: ignore[arg-type]
+            messages=build_messages(question, system_prompt, cache_system_prompt),  # type: ignore[arg-type]
             temperature=temperature,
             max_tokens=max_tokens,
         )
@@ -277,7 +297,16 @@ def ask_model(
         native_finish_reason=_optional_str(getattr(choice, "native_finish_reason", None)),
         refusal=_optional_str(getattr(choice.message, "refusal", None)),
         model=_served_model(completion, config.model),
+        cache_read_tokens=_usage_detail(usage, "cached_tokens"),
+        cache_write_tokens=_usage_detail(usage, "cache_write_tokens"),
     )
+
+
+def _usage_detail(usage: object, name: str) -> int | None:
+    """A token count from usage.prompt_tokens_details, or None if not reported."""
+    details = getattr(usage, "prompt_tokens_details", None)
+    value = getattr(details, name, None)
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def _served_model(completion: object, requested: str) -> str:

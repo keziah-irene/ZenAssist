@@ -417,3 +417,20 @@ def test_rule4_prompt_asks_for_doc_id_and_section() -> None:
     prompt = so.build_system_prompt()
     assert '{"doc_id": "POL-HR-001", "section": "1.1"}' in prompt
     assert '"$ref": "#/$defs/Citation"' in prompt
+
+
+# --- prompt caching -----------------------------------------------------------------
+
+def test_structured_output_asks_for_system_prompt_caching() -> None:
+    outcome = run(resp(VALID_JSON))
+    kwargs = outcome.mock.call_args.kwargs
+    assert kwargs["cache_system_prompt"] is True
+    assert kwargs["system_prompt"] == so.build_system_prompt()  # instructions unchanged
+
+
+def test_system_prompt_is_identical_on_every_call() -> None:
+    """Caching only helps if the cached prefix never changes between calls."""
+    outcome = run(resp("not json"), resp(VALID_JSON))
+    prompts = [c.kwargs["system_prompt"] for c in outcome.mock.call_args_list]
+    assert prompts[0] == prompts[1]
+    assert QUESTION not in prompts[0] and CONTEXT not in prompts[0]

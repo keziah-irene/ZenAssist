@@ -375,3 +375,64 @@ def test_response_model_is_served_model_or_requested(
 
     assert result.model == expected
     assert (result.input_tokens, result.output_tokens) == (12, 4)
+
+
+# ---------- prompt caching ----------
+
+
+def test_messages_without_caching_are_plain_strings() -> None:
+    messages = claude_client.build_messages("Q?", "Rules")
+
+    assert messages == [{"role": "system", "content": "Rules"}, {"role": "user", "content": "Q?"}]
+
+
+def test_cached_system_prompt_uses_cache_control_block() -> None:
+    system, user = claude_client.build_messages("Q?", "Rules", cache_system_prompt=True)
+
+    assert system == {
+        "role": "system",
+        "content": [{"type": "text", "text": "Rules", "cache_control": {"type": "ephemeral"}}],
+    }
+    assert user == {"role": "user", "content": "Q?"}  # dynamic part stays separate, uncached
+
+
+def test_ask_model_sends_cache_control_only_when_asked(
+    env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    completion = _completion("ok", 10, 2)
+    fake = fake_client(completion, completion)
+    monkeypatch.setattr(claude_client, "build_client", lambda config: fake)
+
+    ask_model("Q?", system_prompt="Rules")
+    ask_model("Q?", system_prompt="Rules", cache_system_prompt=True)
+
+    first, second = (c.kwargs["messages"][0]["content"] for c in fake.chat.completions.create.call_args_list)
+    assert first == "Rules"
+    assert second[0]["cache_control"] == {"type": "ephemeral"} and second[0]["text"] == "Rules"
+
+
+@pytest.mark.parametrize(
+    ("details", "expected"),
+    [
+        (SimpleNamespace(cached_tokens=0, cache_write_tokens=901), (0, 901)),  # cache write
+        (SimpleNamespace(cached_tokens=901, cache_write_tokens=0), (901, 0)),  # cache hit
+        (SimpleNamespace(cached_tokens=0), (0, None)),  # write count not reported
+        (None, (None, None)),  # provider reported nothing: unknown, not "no cache"
+    ],
+)
+def test_cache_usage_read_from_response(
+    env: None,
+    monkeypatch: pytest.MonkeyPatch,
+    details: SimpleNamespace | None,
+    expected: tuple[int | None, int | None],
+) -> None:
+    completion = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content="ok", refusal=None))],
+        usage=SimpleNamespace(prompt_tokens=934, completion_tokens=41, prompt_tokens_details=details),
+    )
+    monkeypatch.setattr(claude_client, "build_client", lambda config: fake_client(completion))
+
+    result = ask_model("Q?", cache_system_prompt=True)
+
+    assert (result.cache_read_tokens, result.cache_write_tokens) == expected
+    assert result.input_tokens == 934  # cached tokens are part of the prompt total

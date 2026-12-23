@@ -208,6 +208,8 @@ def _call_model(user_message: str, max_tokens: int, request_id: str) -> ModelRes
             temperature=0,
             max_tokens=max_tokens,
             system_prompt=build_system_prompt(),
+            # The system prompt (rules + schema) is identical on every call, so cache it.
+            cache_system_prompt=True,
         )
     except ClaudeClientError as exc:
         raise StructuredOutputError(f"Model call failed: {exc}") from exc
@@ -217,6 +219,10 @@ def _call_model(user_message: str, max_tokens: int, request_id: str) -> ModelRes
         input_tokens=response.input_tokens,
         output_tokens=response.output_tokens,
         latency_ms=round((time.perf_counter() - started) * 1000),
+    )
+    logger.debug(
+        "question_id=%s prompt cache: read=%s write=%s (None = not reported)",
+        request_id, response.cache_read_tokens, response.cache_write_tokens,
     )
     return response
 

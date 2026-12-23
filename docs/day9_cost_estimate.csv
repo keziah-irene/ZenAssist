@@ -1,0 +1,15 @@
+item,value,unit,source / note
+data_status,OK,,needs at least 20 logged queries for anthropic/claude-haiku-5.5
+model,anthropic/claude-haiku-5.5,,CLAUDE_MODEL
+queries_per_week,400,queries,requirement pack
+weeks_per_month,4.3,weeks,guide Day 9
+queries_per_month,1720,queries,400 x 4.3
+logged_calls,23,calls,logs/llm_usage.jsonl
+logged_queries,23,queries,distinct request_id; retries counted in the same query
+avg_input_tokens,977.0,tokens/query,logs/llm_usage.jsonl
+avg_output_tokens,89.1,tokens/query,logs/llm_usage.jsonl
+input_price_per_million,0.10,USD/1M tokens,config/model_pricing.json (checked 2026-12-23)
+output_price_per_million,0.50,USD/1M tokens,config/model_pricing.json (checked 2026-12-23)
+cost_per_query,0.00014225,USD,monthly cost / queries per month
+estimated_monthly_cost,0.2447,USD,"queries x (avg_in x in_price + avg_out x out_price) / 1,000,000"
+note,upper estimate,,"full input price used; prompt caching lowers real input cost. Day 9 calls have no retrieval context, so input tokens will rise after RAG (Day 11): re-run then"
