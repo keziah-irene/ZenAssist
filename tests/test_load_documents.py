@@ -156,6 +156,103 @@ def test_hidden_files_are_ignored_silently(
     assert capsys.readouterr().err == ""
 
 
+# ---------- Regression tests for code review findings F1-F5, F9 (docs/code_review_log.md) ----------
+
+JSON_FIELDS = '"title": "Test JSON Policy", "owner": "Test IT", "version": "1.0"'
+
+
+def test_f1_non_text_doc_id_is_skipped_without_crashing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_markdown(tmp_path / "a.md", "POL-A-001")
+    (tmp_path / "b.json").write_text(
+        f'{{"doc_id": 123, {JSON_FIELDS}, "content": "x"}}', encoding="utf-8"
+    )
+
+    records = load_documents(tmp_path)
+
+    assert [record["source_file"] for record in records] == ["a.md"]
+    assert "Skipped b.json: doc_id must be a string" in capsys.readouterr().err
+
+
+def test_f2_files_with_utf8_bom_load(tmp_path: Path) -> None:
+    bom = b"\xef\xbb\xbf"
+    (tmp_path / "a.md").write_bytes(
+        bom + b'---\ndoc_id: POL-BOM-001\ntitle: T\nowner: O\nversion: "1.0"\n---\nbody'
+    )
+    (tmp_path / "b.json").write_bytes(
+        bom + f'{{"doc_id": "POL-BOM-002", {JSON_FIELDS}, "content": "x"}}'.encode()
+    )
+
+    records = load_documents(tmp_path)
+
+    assert [record["doc_id"] for record in records] == ["POL-BOM-001", "POL-BOM-002"]
+
+
+def test_f3_null_version_is_skipped_not_loaded_as_text_none(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "a.json").write_text(
+        '{"doc_id": "POL-N-001", "title": "T", "owner": "O", "version": null, "content": "x"}',
+        encoding="utf-8",
+    )
+
+    assert load_documents(tmp_path) == []
+    assert "Skipped a.json: Missing version" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("front_matter", "expected_reason"),
+    [
+        ("title: T\nowner: O\nversion: 1", "Missing doc_id"),
+        ("doc_id: POL-X-001\nowner: O\nversion: 1", "Missing title"),
+        ("doc_id: POL-X-001\ntitle: T\nversion: 1", "Missing owner"),
+        ("doc_id: POL-X-001\ntitle: T\nowner: O", "Missing version"),
+        ("doc_id:   \ntitle: T\nowner:\nversion: 1", "Missing doc_id, owner"),
+    ],
+)
+def test_f4_missing_required_field_is_skipped_with_reason(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], front_matter: str, expected_reason: str
+) -> None:
+    (tmp_path / "a.md").write_text(f"---\n{front_matter}\n---\nbody", encoding="utf-8")
+
+    assert load_documents(tmp_path) == []
+    assert f"Skipped a.md: {expected_reason}" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("content_part", ["", ', "content": ["a", "b"]', ', "content": 5'])
+def test_f5_json_without_text_content_is_skipped(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], content_part: str
+) -> None:
+    (tmp_path / "a.json").write_text(
+        f'{{"doc_id": "POL-C-001", {JSON_FIELDS}{content_part}}}', encoding="utf-8"
+    )
+
+    assert load_documents(tmp_path) == []
+    assert "Skipped a.json: Missing or invalid content" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("raw_value", "expected"),
+    [
+        ("Managers'", "Managers'"),  # lone trailing apostrophe kept
+        ("'Team' Lead", "'Team' Lead"),  # quotes not wrapping the whole value kept
+        ('"3.2"', "3.2"),  # matching double quotes removed
+        ("'3.2'", "3.2"),  # matching single quotes removed
+        ("'", "'"),  # single quote character kept
+    ],
+)
+def test_f9_only_matching_surrounding_quotes_are_removed(
+    tmp_path: Path, raw_value: str, expected: str
+) -> None:
+    (tmp_path / "a.md").write_text(
+        f"---\ndoc_id: POL-Q-001\ntitle: {raw_value}\nowner: O\nversion: 1\n---\nbody",
+        encoding="utf-8",
+    )
+
+    assert load_documents(tmp_path)[0]["title"] == expected
+
+
 def main() -> None:
     documents, errors = validate_documents(load_documents(POLICY_DIR))
 

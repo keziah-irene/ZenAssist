@@ -1,0 +1,64 @@
+{
+  "$defs": {
+    "Citation": {
+      "additionalProperties": false,
+      "description": "A reference to one numbered section of a policy document.",
+      "properties": {
+        "doc_id": {
+          "description": "Policy ID, e.g. POL-HR-001",
+          "pattern": "^POL-[A-Z]+-[0-9]{3}$",
+          "title": "Doc Id",
+          "type": "string"
+        },
+        "section": {
+          "description": "Section number, e.g. 1.1",
+          "pattern": "^[0-9]+\\.[0-9]+$",
+          "title": "Section",
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc_id",
+        "section"
+      ],
+      "title": "Citation",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "An answer to a question, with supporting policy citations.",
+  "properties": {
+    "abstained": {
+      "default": false,
+      "title": "Abstained",
+      "type": "boolean"
+    },
+    "answer": {
+      "title": "Answer",
+      "type": "string"
+    },
+    "citations": {
+      "description": "Policy sections used to answer",
+      "items": {
+        "$ref": "#/$defs/Citation"
+      },
+      "title": "Citations",
+      "type": "array"
+    },
+    "confidence": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "Confidence",
+      "type": "string"
+    }
+  },
+  "required": [
+    "answer",
+    "confidence"
+  ],
+  "title": "Answer",
+  "type": "object"
+}

@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # import app/ from any directory
 
 from app.main import app
+from app.models import MAX_QUESTION_LENGTH
 
 client = TestClient(app)
 
@@ -81,3 +82,17 @@ def test_ask_valid_question_with_asked_by_returns_stub() -> None:
 
     assert response.status_code == 200
     assert response.json() == STUB_RESPONSE
+
+
+def test_ask_question_over_max_length_returns_422() -> None:
+    """F7 regression test: an over-long question is rejected before any processing."""
+    response = client.post("/ask", json={"text": "a" * (MAX_QUESTION_LENGTH + 1)})
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "text"]
+
+
+def test_ask_question_at_max_length_returns_200() -> None:
+    response = client.post("/ask", json={"text": "a" * MAX_QUESTION_LENGTH})
+
+    assert response.status_code == 200

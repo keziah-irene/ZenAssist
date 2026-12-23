@@ -4,22 +4,23 @@
 **Scope:** `app/leave.py`, `app/models.py`, `app/settings.py`, `app/main.py`, `loader.py`, `document_report.py`, and the tests in `tests/`.
 **Method:** I read the code and compared it with the business requirements and the existing tests. I reproduced every finding by running the code against synthetic temporary files or inputs. No application code was changed.
 **Baseline:** `pytest` 43 passed, 1 xfailed. `ruff check .` and `mypy app loader.py` are clean.
+**Fixes (Day 8 branch, 2026-12-23):** all findings fixed with regression tests (see Status column). After the fixes: `pytest` 277 passed, `ruff check .` clean, `mypy .` clean. F5 assumes JSON policies keep their text in a `content` field (no JSON policies exist yet). F7 limit (1,000 characters) chosen by the trainee; confirm with the product owner.
 
 ## Summary
 
-| # | Severity | File | Issue | Category |
-|---|---|---|---|---|
-| F1 | High | `loader.py` | Mixed `doc_id` types crash the whole load | Edge case / crash |
-| F2 | Medium | `loader.py` | Files saved with a UTF-8 BOM are skipped as "Missing front matter" | Edge case |
-| F3 | Medium | `loader.py` | JSON `"version": null` becomes the string `"None"` | Silent failure |
-| F4 | Medium | `loader.py` | Missing `doc_id`/`title`/`owner`/`version` are loaded as `None` without warning | Silent failure |
-| F5 | Medium | `loader.py` | JSON with no `content`, or non-text `content`, gives a misleading `char_count` | Silent failure |
-| F6 | Medium | `app/settings.py` | `.env` and `policy_dir` are relative to the current folder | Edge case |
-| F7 | Medium | `app/models.py` | `Question.text` has no maximum length | Missing validation / insecure pattern |
-| F8 | Low | `app/settings.py` | Whitespace-only API key and model accepted; unclear empty-key message | Missing validation |
-| F9 | Low | `loader.py` | Trailing apostrophe stripped from front matter values | Edge case |
-| F10 | Low | `app/leave.py` | NumPy/pandas integers rejected as "not an int" | Edge case (decision needed) |
-| F11 | Open | `app/models.py` | Citation `doc_id` + `section` rule not implemented | Missing validation (known) |
+| # | Severity | File | Issue | Category | Status | Regression test |
+|---|---|---|---|---|---|---|
+| F1 | High | `loader.py` | Mixed `doc_id` types crash the whole load | Edge case / crash | Fixed: non-text `doc_id` skipped with reason | `test_f1_*` |
+| F2 | Medium | `loader.py` | Files saved with a UTF-8 BOM are skipped as "Missing front matter" | Edge case | Fixed: read with `utf-8-sig` | `test_f2_*` |
+| F3 | Medium | `loader.py` | JSON `"version": null` becomes the string `"None"` | Silent failure | Fixed: null `version` skipped as missing | `test_f3_*` |
+| F4 | Medium | `loader.py` | Missing `doc_id`/`title`/`owner`/`version` are loaded as `None` without warning | Silent failure | Fixed: missing/blank required fields skipped with reason | `test_f4_*` (5 cases) |
+| F5 | Medium | `loader.py` | JSON with no `content`, or non-text `content`, gives a misleading `char_count` | Silent failure | Fixed: JSON needs text `content` | `test_f5_*` (3 cases) |
+| F6 | Medium | `app/settings.py` | `.env` and `policy_dir` are relative to the current folder | Edge case | Fixed: paths based on project folder | `tests/test_settings.py` (`test_f6_*`) |
+| F7 | Medium | `app/models.py` | `Question.text` has no maximum length | Missing validation / insecure pattern | Fixed: max 1,000 characters (`MAX_QUESTION_LENGTH`) | `test_models.py`, `test_api.py` |
+| F8 | Low | `app/settings.py` | Whitespace-only API key and model accepted; unclear empty-key message | Missing validation | Fixed: blank key/model rejected, value never in message | `test_f8_*` |
+| F9 | Low | `loader.py` | Trailing apostrophe stripped from front matter values | Edge case | Fixed: only matching quote pairs removed | `test_f9_*` (5 cases) |
+| F10 | Low | `app/leave.py` | NumPy/pandas integers rejected as "not an int" | Edge case (decision needed) | Fixed (decision: accept any integer type via `operator.index`) | `test_accrual_*numpy*` |
+| F11 | Open | `app/models.py` | Citation `doc_id` + `section` rule not implemented | Missing validation (known) | Fixed Day 8: `Citation(doc_id, section)` model | `test_models.py`, xfail removed |
 
 ---
 

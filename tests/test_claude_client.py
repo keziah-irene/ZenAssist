@@ -5,7 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-import httpx
+import httpx2
 import pytest
 from openai import APIStatusError
 
@@ -83,10 +83,38 @@ def test_custom_system_prompt_replaces_default(env: None) -> None:
     assert messages[1] == {"role": "user", "content": "Q?"}
 
 
+def test_finish_and_refusal_details_captured(env: None) -> None:
+    completion = SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(content="", refusal="I can't help with that."),
+                finish_reason="content_filter",
+                native_finish_reason="refusal",
+            )
+        ],
+        usage=SimpleNamespace(prompt_tokens=3, completion_tokens=0),
+    )
+    fake = MagicMock()
+    fake.chat.completions.create.return_value = completion
+    with patch.object(claude_client, "build_client", return_value=fake):
+        result = ask_model("Q?")
+    assert result.finish_reason == "content_filter"
+    assert result.native_finish_reason == "refusal"
+    assert result.refusal == "I can't help with that."
+
+
+def test_missing_finish_details_default_to_none(env: None) -> None:
+    fake = MagicMock()
+    fake.chat.completions.create.return_value = _completion("ok", 1, 1)
+    with patch.object(claude_client, "build_client", return_value=fake):
+        result = ask_model("Q?")
+    assert (result.finish_reason, result.native_finish_reason, result.refusal) == (None, None, None)
+
+
 def test_ask_model_wraps_api_error(env: None) -> None:
-    request = httpx.Request("POST", ENV["OPENROUTER_BASE_URL"])
+    request = httpx2.Request("POST", ENV["OPENROUTER_BASE_URL"])
     error = APIStatusError(
-        "Unauthorized", response=httpx.Response(401, request=request), body=None
+        "Unauthorized", response=httpx2.Response(401, request=request), body=None
     )
     fake = MagicMock()
     fake.chat.completions.create.side_effect = error
