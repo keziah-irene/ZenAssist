@@ -6,17 +6,30 @@ Configuration comes from environment variables (loaded from .env):
     OPENROUTER_BASE_URL  - e.g. https://openrouter.ai/api/v1 (required)
     CLAUDE_MODEL         - OpenRouter model ID (required)
     MODEL_TIMEOUT_SECONDS - per-request timeout in seconds (optional, default 30)
+
+Temporary failures (timeout, connection error, 429, 5xx) are retried with
+exponential backoff, up to MAX_ATTEMPTS calls in total. Invalid-key (401) and
+other client errors are never retried.
 """
 
 from __future__ import annotations
 
+import logging
+import math
 import os
+import random
+import time
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from typing import Any
 
 from dotenv import load_dotenv
-from openai import APIError, OpenAI, OpenAIError
+from openai import APIConnectionError, APIError, APIStatusError, OpenAI, OpenAIError
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = (
     "You answer HR policy questions briefly. If you do not know the company's "
@@ -27,6 +40,16 @@ DEFAULT_MAX_TOKENS = 500
 # Without a timeout the OpenAI SDK waits up to 600 s, which would leave callers hanging.
 DEFAULT_TIMEOUT_SECONDS = 30.0
 TIMEOUT_ENV_VAR = "MODEL_TIMEOUT_SECONDS"
+
+# Retries for temporary provider failures. MAX_ATTEMPTS counts every call, including the first.
+MAX_ATTEMPTS = 3
+BACKOFF_BASE_SECONDS = 1.0  # waits about 1 s, then 2 s (doubling each retry)
+BACKOFF_MAX_SECONDS = 8.0
+BACKOFF_JITTER_RATIO = 0.25  # up to 25% random extra, so clients don't retry in lockstep
+# If the provider asks us to wait longer than this, fail now instead of holding the request.
+MAX_RETRY_AFTER_SECONDS = 30.0
+RETRYABLE_STATUS_CODES = {408, 429}  # plus every 5xx
+SERVER_ERROR_MIN = 500
 
 REQUIRED_ENV_VARS =("OPENROUTER_API_KEY", "OPENROUTER_BASE_URL", "CLAUDE_MODEL")
 
@@ -51,6 +74,7 @@ class ModelResponse:
     finish_reason: str | None = None
     native_finish_reason: str | None = None
     refusal: str | None = None
+    model: str = ""  # model that served the call (as reported by the API)
 
 
 @dataclass(frozen=True)
@@ -101,7 +125,99 @@ def load_timeout() -> float:
 
 def build_client(config: ClientConfig) -> OpenAI:
     """Create an OpenAI SDK client pointed at OpenRouter."""
-    return OpenAI(api_key=config.api_key, base_url=config.base_url, timeout=config.timeout_seconds)
+    # max_retries=0: retries are handled by create_with_retries(), so the SDK must not add its own.
+    return OpenAI(
+        api_key=config.api_key,
+        base_url=config.base_url,
+        timeout=config.timeout_seconds,
+        max_retries=0,
+    )
+
+
+def is_retryable(error: OpenAIError) -> bool:
+    """True for timeouts, connection errors, 408, 429 and 5xx; never for 401 or other 4xx."""
+    if isinstance(error, APIConnectionError):  # includes APITimeoutError
+        return True
+    if isinstance(error, APIStatusError):
+        return error.status_code in RETRYABLE_STATUS_CODES or error.status_code >= SERVER_ERROR_MIN
+    return False
+
+
+def retry_after_seconds(error: OpenAIError) -> float | None:
+    """Seconds the provider asked us to wait (retry-after-ms or Retry-After), if any.
+
+    Retry-After may be a number of seconds or an HTTP date.
+    """
+    if not isinstance(error, APIStatusError):
+        return None
+    headers = error.response.headers
+    milliseconds = _to_float(headers.get("retry-after-ms"))
+    if milliseconds is not None:
+        return max(milliseconds / 1000, 0.0)
+    value = headers.get("retry-after")
+    if not value:
+        return None
+    seconds = _to_float(value)
+    if seconds is not None:
+        return max(seconds, 0.0)
+    try:
+        retry_at = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+    if retry_at.tzinfo is None:
+        retry_at = retry_at.replace(tzinfo=UTC)
+    return max((retry_at - datetime.now(UTC)).total_seconds(), 0.0)
+
+
+def _to_float(value: str | None) -> float | None:
+    """Parse a finite number, or return None."""
+    if value is None:
+        return None
+    try:
+        number = float(value)
+    except ValueError:
+        return None
+    return number if math.isfinite(number) else None
+
+
+def backoff_delay(attempt: int) -> float:
+    """Exponential backoff for the retry after `attempt` failed: ~1 s, ~2 s, ~4 s ... capped."""
+    delay = min(BACKOFF_MAX_SECONDS, BACKOFF_BASE_SECONDS * 2 ** (attempt - 1))
+    return delay + random.uniform(0, delay * BACKOFF_JITTER_RATIO)
+
+
+def _sleep(seconds: float) -> None:
+    """Wait between retries (a separate function so tests can skip the real wait)."""
+    time.sleep(seconds)
+
+
+def create_with_retries(client: OpenAI, **request: Any) -> Any:
+    """Call chat.completions.create, retrying temporary failures with backoff.
+
+    - Up to MAX_ATTEMPTS calls in total.
+    - Waits Retry-After when the provider sends it, otherwise exponential backoff.
+    - Gives up at once on errors that cannot succeed by retrying (401 invalid key,
+      402, 403, 400 ...) or when Retry-After is longer than MAX_RETRY_AFTER_SECONDS.
+    - The last error is re-raised unchanged, so callers can still see its type.
+    Logs only the attempt number, error type, HTTP status and wait, never provider text.
+    """
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            return client.chat.completions.create(**request)
+        except OpenAIError as exc:
+            if not is_retryable(exc) or attempt == MAX_ATTEMPTS:
+                raise
+            wait = retry_after_seconds(exc)
+            if wait is not None and wait > MAX_RETRY_AFTER_SECONDS:
+                raise
+            delay = wait if wait is not None else backoff_delay(attempt)
+            logger.warning(
+                "Model call attempt %d/%d failed; retrying in %.1fs. error=%s status=%s",
+                attempt, MAX_ATTEMPTS, delay, type(exc).__name__,
+                getattr(exc, "status_code", None),
+            )
+            _sleep(delay)
+    raise AssertionError("unreachable")  # the loop always returns or raises
 
 
 def build_messages(question: str, system_prompt: str | None = None) -> list[dict[str, str]]:
@@ -133,7 +249,8 @@ def ask_model(
     client = build_client(config)
 
     try:
-        completion = client.chat.completions.create(
+        completion = create_with_retries(
+            client,
             model=config.model,
             messages=build_messages(question, system_prompt),  # type: ignore[arg-type]
             temperature=temperature,
@@ -159,7 +276,14 @@ def ask_model(
         finish_reason=_optional_str(getattr(choice, "finish_reason", None)),
         native_finish_reason=_optional_str(getattr(choice, "native_finish_reason", None)),
         refusal=_optional_str(getattr(choice.message, "refusal", None)),
+        model=_served_model(completion, config.model),
     )
+
+
+def _served_model(completion: object, requested: str) -> str:
+    """The model ID the API reports for this call, or the requested ID if it sent none."""
+    served = getattr(completion, "model", None)
+    return served.strip() if isinstance(served, str) and served.strip() else requested
 
 
 def _optional_str(value: object) -> str | None:

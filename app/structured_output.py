@@ -17,10 +17,12 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from typing import Any
 
 from pydantic import ValidationError
 
+from app.cost_logger import log_model_call
 from app.models import Answer
 from claude_client import (
     DEFAULT_MAX_TOKENS,
@@ -192,10 +194,16 @@ def safe_log_id(question_id: str | None) -> str:
     return escaped
 
 
-def _call_model(user_message: str, max_tokens: int) -> ModelResponse:
-    """Send one request; API/network failures become StructuredOutputError."""
+def _call_model(user_message: str, max_tokens: int, request_id: str) -> ModelResponse:
+    """Send one request and log its usage; API/network failures become StructuredOutputError.
+
+    Every successful call is logged, including the first try of a request that is
+    later retried, because each call is billed. latency_ms covers the whole call,
+    including any client retries for temporary provider errors.
+    """
+    started = time.perf_counter()
     try:
-        return ask_model(
+        response = ask_model(
             user_message,
             temperature=0,
             max_tokens=max_tokens,
@@ -203,6 +211,14 @@ def _call_model(user_message: str, max_tokens: int) -> ModelResponse:
         )
     except ClaudeClientError as exc:
         raise StructuredOutputError(f"Model call failed: {exc}") from exc
+    log_model_call(
+        request_id=request_id,
+        model=response.model,
+        input_tokens=response.input_tokens,
+        output_tokens=response.output_tokens,
+        latency_ms=round((time.perf_counter() - started) * 1000),
+    )
+    return response
 
 
 def get_structured_answer(
@@ -229,7 +245,7 @@ def get_structured_answer(
     tokens = max_tokens
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        response = _call_model(user_message, tokens)
+        response = _call_model(user_message, tokens, qid)
         try:
             return parse_and_validate(check_response(response))
         except StructuredOutputError as exc:

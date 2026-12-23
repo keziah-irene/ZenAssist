@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import logging
+from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import httpx2
+import openai
 import pytest
 from openai import APIStatusError
 
@@ -157,3 +161,217 @@ def test_build_client_uses_timeout(env: None, monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setenv(claude_client.TIMEOUT_ENV_VAR, "7")
 
     assert claude_client.build_client(load_config()).timeout == 7.0
+
+
+# ---------- retries with exponential backoff ----------
+
+RETRY_REQUEST = httpx2.Request("POST", "https://example.test/api/v1/chat/completions")
+PROVIDER_TEXT = "PROVIDER-INTERNAL-DETAIL"
+
+
+def http_error(
+    cls: type[APIStatusError], code: int, headers: dict[str, str] | None = None
+) -> APIStatusError:
+    response = httpx2.Response(code, request=RETRY_REQUEST, headers=headers or {})
+    return cls(PROVIDER_TEXT, response=response, body=None)
+
+
+def timeout_error() -> openai.APITimeoutError:
+    return openai.APITimeoutError(request=RETRY_REQUEST)
+
+
+@pytest.fixture
+def waits(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    recorded: list[float] = []
+    monkeypatch.setattr(claude_client, "_sleep", recorded.append)
+    return recorded
+
+
+def fake_client(*outcomes: object) -> MagicMock:
+    fake = MagicMock()
+    fake.chat.completions.create.side_effect = list(outcomes)
+    return fake
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (timeout_error(), True),
+        (openai.APIConnectionError(request=RETRY_REQUEST), True),
+        (http_error(openai.RateLimitError, 429), True),
+        (http_error(APIStatusError, 408), True),
+        (http_error(openai.InternalServerError, 500), True),
+        (http_error(openai.InternalServerError, 503), True),
+        (http_error(openai.AuthenticationError, 401), False),
+        (http_error(APIStatusError, 402), False),
+        (http_error(openai.PermissionDeniedError, 403), False),
+        (http_error(openai.BadRequestError, 400), False),
+        (http_error(openai.NotFoundError, 404), False),
+    ],
+)
+def test_is_retryable(error: openai.OpenAIError, expected: bool) -> None:
+    assert claude_client.is_retryable(error) is expected
+
+
+@pytest.mark.parametrize(
+    ("headers", "expected"),
+    [
+        ({}, None),
+        ({"retry-after": "3"}, 3.0),
+        ({"retry-after": "2.5"}, 2.5),
+        ({"retry-after-ms": "1500"}, 1.5),
+        ({"retry-after-ms": "1500", "retry-after": "9"}, 1.5),  # ms is more precise
+        ({"retry-after": "-4"}, 0.0),
+        ({"retry-after": "soon"}, None),
+        ({"retry-after": "inf"}, None),
+    ],
+)
+def test_retry_after_seconds(headers: dict[str, str], expected: float | None) -> None:
+    error = http_error(openai.RateLimitError, 429, headers)
+    assert claude_client.retry_after_seconds(error) == expected
+
+
+def test_retry_after_http_date() -> None:
+    retry_at = format_datetime(datetime.now(UTC) + timedelta(seconds=10), usegmt=True)
+    seconds = claude_client.retry_after_seconds(
+        http_error(openai.RateLimitError, 429, {"retry-after": retry_at})
+    )
+    assert seconds is not None and 8 <= seconds <= 10
+
+
+def test_retry_after_ignored_for_timeouts() -> None:
+    assert claude_client.retry_after_seconds(timeout_error()) is None
+
+
+@pytest.mark.parametrize(("attempt", "base"), [(1, 1.0), (2, 2.0), (3, 4.0), (4, 8.0), (10, 8.0)])
+def test_backoff_doubles_with_jitter_and_cap(attempt: int, base: float) -> None:
+    for _ in range(50):
+        delay = claude_client.backoff_delay(attempt)
+        assert base <= delay <= base * (1 + claude_client.BACKOFF_JITTER_RATIO)
+
+
+def test_success_needs_no_retry(waits: list[float]) -> None:
+    client = fake_client("ok")
+    assert claude_client.create_with_retries(client, model="m") == "ok"
+    assert client.chat.completions.create.call_count == 1 and waits == []
+
+
+def test_retries_then_succeeds_with_exponential_backoff(waits: list[float]) -> None:
+    client = fake_client(
+        http_error(openai.InternalServerError, 502), http_error(openai.RateLimitError, 429), "ok"
+    )
+
+    assert claude_client.create_with_retries(client, model="m") == "ok"
+    assert client.chat.completions.create.call_count == 3
+    assert 1.0 <= waits[0] <= 1.25 and 2.0 <= waits[1] <= 2.5
+
+
+def test_request_arguments_sent_on_every_attempt(waits: list[float]) -> None:
+    client = fake_client(timeout_error(), "ok")
+
+    claude_client.create_with_retries(client, model="m", max_tokens=5)
+
+    for call in client.chat.completions.create.call_args_list:
+        assert call.kwargs == {"model": "m", "max_tokens": 5}
+
+
+def test_stops_after_three_attempts_and_reraises_last_error(waits: list[float]) -> None:
+    errors = [timeout_error() for _ in range(5)]
+    client = fake_client(*errors)
+
+    with pytest.raises(openai.APITimeoutError) as exc_info:
+        claude_client.create_with_retries(client, model="m")
+
+    assert exc_info.value is errors[2]
+    assert client.chat.completions.create.call_count == claude_client.MAX_ATTEMPTS == 3
+    assert len(waits) == 2
+
+
+def test_retry_after_header_is_respected(waits: list[float]) -> None:
+    client = fake_client(http_error(openai.RateLimitError, 429, {"retry-after": "7"}), "ok")
+
+    claude_client.create_with_retries(client, model="m")
+
+    assert waits == [7.0]
+
+
+def test_retry_after_too_long_fails_without_waiting(waits: list[float]) -> None:
+    too_long = str(int(claude_client.MAX_RETRY_AFTER_SECONDS) + 1)
+    client = fake_client(http_error(openai.RateLimitError, 429, {"retry-after": too_long}), "ok")
+
+    with pytest.raises(openai.RateLimitError):
+        claude_client.create_with_retries(client, model="m")
+
+    assert client.chat.completions.create.call_count == 1 and waits == []
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        http_error(openai.AuthenticationError, 401),
+        http_error(APIStatusError, 402),
+        http_error(openai.PermissionDeniedError, 403),
+        http_error(openai.BadRequestError, 400),
+    ],
+)
+def test_client_errors_are_never_retried(waits: list[float], error: APIStatusError) -> None:
+    client = fake_client(error, "ok")
+
+    with pytest.raises(type(error)):
+        claude_client.create_with_retries(client, model="m")
+
+    assert client.chat.completions.create.call_count == 1 and waits == []
+
+
+def test_retry_log_has_no_provider_text(
+    waits: list[float], caplog: pytest.LogCaptureFixture
+) -> None:
+    client = fake_client(http_error(openai.InternalServerError, 500), "ok")
+
+    with caplog.at_level(logging.WARNING, logger="claude_client"):
+        claude_client.create_with_retries(client, model="m")
+
+    [record] = caplog.records
+    assert "attempt 1/3" in record.getMessage()
+    assert "error=InternalServerError status=500" in record.getMessage()
+    assert PROVIDER_TEXT not in caplog.text
+
+
+def test_sdk_retries_disabled(env: None) -> None:
+    """The SDK must not add its own retries on top of create_with_retries."""
+    assert claude_client.build_client(load_config()).max_retries == 0
+
+
+def test_ask_model_retries_then_wraps_error_keeping_cause(
+    env: None, waits: list[float], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    errors = [timeout_error() for _ in range(3)]
+    fake = fake_client(*errors)
+    monkeypatch.setattr(claude_client, "build_client", lambda config: fake)
+
+    with pytest.raises(ClaudeClientError) as exc_info:
+        ask_model("Q?")
+
+    assert exc_info.value.__cause__ is errors[2]  # main.py reads this to choose 503
+    assert fake.chat.completions.create.call_count == 3
+
+
+@pytest.mark.parametrize(
+    ("served", "expected"),
+    [("anthropic/served-model", "anthropic/served-model"), (None, "test/model"), ("  ", "test/model")],
+)
+def test_response_model_is_served_model_or_requested(
+    env: None, monkeypatch: pytest.MonkeyPatch, served: str | None, expected: str
+) -> None:
+    completion = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content="ok", refusal=None))],
+        usage=SimpleNamespace(prompt_tokens=12, completion_tokens=4),
+        model=served,
+    )
+    fake = fake_client(completion)
+    monkeypatch.setattr(claude_client, "build_client", lambda config: fake)
+
+    result = ask_model("Q?")
+
+    assert result.model == expected
+    assert (result.input_tokens, result.output_tokens) == (12, 4)

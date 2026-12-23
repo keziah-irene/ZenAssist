@@ -77,6 +77,14 @@ def sdk(monkeypatch: pytest.MonkeyPatch) -> Callable[..., MagicMock]:
 
 
 @pytest.fixture(autouse=True)
+def waits(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Record retry waits instead of sleeping, so tests run instantly."""
+    recorded: list[float] = []
+    monkeypatch.setattr(claude_client, "_sleep", recorded.append)
+    return recorded
+
+
+@pytest.fixture(autouse=True)
 def no_real_client(monkeypatch: pytest.MonkeyPatch) -> None:
     """Fail loudly if a test reaches the real SDK client without installing a fake."""
 
@@ -178,13 +186,14 @@ def test_ask_question_at_max_length_returns_200(sdk: Callable[..., MagicMock]) -
 def test_temporary_provider_failure_returns_friendly_503(
     sdk: Callable[..., MagicMock], error: openai.OpenAIError
 ) -> None:
-    create = sdk(error)
+    create = sdk(*[error] * claude_client.MAX_ATTEMPTS)
 
     response = client.post("/ask", json={"text": QUESTION})
 
     assert response.status_code == 503
     assert response.json() == {"detail": UNAVAILABLE_MESSAGE}
-    assert create.call_count == 1  # API errors are not retried by structured_output
+    # claude_client retries temporary errors; structured_output does not retry API errors.
+    assert create.call_count == claude_client.MAX_ATTEMPTS
 
 
 @pytest.mark.parametrize(
@@ -225,7 +234,7 @@ def test_invalid_key_never_revealed(
 def test_failure_log_has_request_id_and_type_only(
     sdk: Callable[..., MagicMock], caplog: pytest.LogCaptureFixture
 ) -> None:
-    sdk(openai.APITimeoutError(request=REQUEST))
+    sdk(*[openai.APITimeoutError(request=REQUEST)] * claude_client.MAX_ATTEMPTS)
 
     with caplog.at_level(logging.ERROR, logger=main.__name__):
         client.post("/ask", json={"text": QUESTION})
@@ -388,7 +397,7 @@ def test_stream_invalid_output_streams_fallback_not_raw_text(
 def test_stream_errors_return_status_before_streaming(
     sdk: Callable[..., MagicMock], error: openai.OpenAIError, code: int, message: str
 ) -> None:
-    sdk(error)
+    sdk(*[error] * claude_client.MAX_ATTEMPTS)
 
     response = client.post("/ask/stream", json={"text": QUESTION})
 
@@ -433,3 +442,42 @@ def test_sse_event_data_is_one_line() -> None:
 
     assert event.count("\n") == 3  # "event:" line, "data:" line, blank separator line
     assert event.endswith("\n\n")
+
+
+# ---------- retries seen through POST /ask ----------
+
+
+def test_temporary_error_then_success_returns_answer(
+    sdk: Callable[..., MagicMock], waits: list[float]
+) -> None:
+    create = sdk(status_error(openai.RateLimitError, 429), completion(json.dumps(CITED)))
+
+    response = client.post("/ask", json={"text": QUESTION})
+
+    assert response.status_code == 200
+    assert response.json() == CITED
+    assert create.call_count == 2
+    assert len(waits) == 1
+
+
+def test_invalid_key_is_not_retried(sdk: Callable[..., MagicMock], waits: list[float]) -> None:
+    create = sdk(status_error(openai.AuthenticationError, 401))
+
+    response = client.post("/ask", json={"text": QUESTION})
+
+    assert response.status_code == 502
+    assert create.call_count == 1
+    assert waits == []
+
+
+def test_exhausted_timeouts_return_503_after_all_attempts(
+    sdk: Callable[..., MagicMock], waits: list[float]
+) -> None:
+    create = sdk(*[openai.APITimeoutError(request=REQUEST)] * claude_client.MAX_ATTEMPTS)
+
+    response = client.post("/ask", json={"text": QUESTION})
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": UNAVAILABLE_MESSAGE}
+    assert create.call_count == claude_client.MAX_ATTEMPTS == 3
+    assert len(waits) == claude_client.MAX_ATTEMPTS - 1  # waits only between attempts
