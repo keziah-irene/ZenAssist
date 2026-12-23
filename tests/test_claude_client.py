@@ -73,6 +73,16 @@ def test_model_argument_overrides_env(env: None, monkeypatch: pytest.MonkeyPatch
     assert fake.chat.completions.create.call_args.kwargs["model"] == "other/model"
 
 
+def test_custom_system_prompt_replaces_default(env: None) -> None:
+    fake = MagicMock()
+    fake.chat.completions.create.return_value = _completion("ok", 1, 1)
+    with patch.object(claude_client, "build_client", return_value=fake):
+        ask_model("Q?", system_prompt="Custom rules")
+    messages = fake.chat.completions.create.call_args.kwargs["messages"]
+    assert messages[0] == {"role": "system", "content": "Custom rules"}
+    assert messages[1] == {"role": "user", "content": "Q?"}
+
+
 def test_ask_model_wraps_api_error(env: None) -> None:
     request = httpx.Request("POST", ENV["OPENROUTER_BASE_URL"])
     error = APIStatusError(

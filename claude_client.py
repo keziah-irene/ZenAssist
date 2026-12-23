@@ -75,10 +75,10 @@ def build_client(config: ClientConfig) -> OpenAI:
     return OpenAI(api_key=config.api_key, base_url=config.base_url)
 
 
-def build_messages(question: str) -> list[dict[str, str]]:
-    """Build the chat messages: fixed HR system prompt plus the user's question."""
+def build_messages(question: str, system_prompt: str | None = None) -> list[dict[str, str]]:
+    """Build the chat messages: system prompt (default HR prompt) plus the user's question."""
     return [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": system_prompt or SYSTEM_PROMPT},
         {"role": "user", "content": question},
     ]
 
@@ -88,11 +88,13 @@ def ask_model(
     temperature: float = 0,
     max_tokens: int = DEFAULT_MAX_TOKENS,
     model: str | None = None,
+    system_prompt: str | None = None,
 ) -> ModelResponse:
     """Send a question to the model and return answer and token counts.
 
     model overrides CLAUDE_MODEL for this call (pass a value read from the
-    environment, e.g. FAST_MODEL). max_tokens caps the reply; without it
+    environment, e.g. FAST_MODEL). system_prompt replaces the default HR
+    system prompt for this call. max_tokens caps the reply; without it
     OpenRouter reserves the model's full output limit against your credits.
     """
     if not question or not question.strip():
@@ -104,7 +106,7 @@ def ask_model(
     try:
         completion = client.chat.completions.create(
             model=config.model,
-            messages=build_messages(question),  # type: ignore[arg-type]
+            messages=build_messages(question, system_prompt),  # type: ignore[arg-type]
             temperature=temperature,
             max_tokens=max_tokens,
         )
