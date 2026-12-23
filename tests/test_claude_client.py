@@ -1,0 +1,92 @@
+"""Tests for claude_client. The API is mocked; no network calls are made."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+import httpx
+import pytest
+from openai import APIStatusError
+
+import claude_client
+from claude_client import ClaudeClientError, ask_model, load_config
+
+ENV = {
+    "OPENROUTER_API_KEY": "test-key",
+    "OPENROUTER_BASE_URL": "https://example.test/api/v1",
+    "CLAUDE_MODEL": "test/model",
+}
+
+
+@pytest.fixture
+def env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name, value in ENV.items():
+        monkeypatch.setenv(name, value)
+
+
+def _completion(text: str, prompt_tokens: int, completion_tokens: int) -> SimpleNamespace:
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=text))],
+        usage=SimpleNamespace(prompt_tokens=prompt_tokens, completion_tokens=completion_tokens),
+    )
+
+
+def test_load_config_reads_env(env: None) -> None:
+    config = load_config()
+    assert config.api_key == "test-key"
+    assert config.model == "test/model"
+
+
+@pytest.mark.parametrize("missing", list(ENV))
+def test_load_config_missing_var(
+    env: None, monkeypatch: pytest.MonkeyPatch, missing: str
+) -> None:
+    monkeypatch.delenv(missing)
+    with pytest.raises(ClaudeClientError, match=missing):
+        load_config()
+
+
+def test_ask_model_returns_answer_and_tokens(env: None) -> None:
+    fake = MagicMock()
+    fake.chat.completions.create.return_value = _completion(" 20 days. ", 42, 7)
+    with patch.object(claude_client, "build_client", return_value=fake):
+        result = ask_model("Annual leave?", temperature=0.5)
+
+    assert result.answer == "20 days."
+    assert result.input_tokens == 42
+    assert result.output_tokens == 7
+    kwargs = fake.chat.completions.create.call_args.kwargs
+    assert kwargs["model"] == "test/model"
+    assert kwargs["temperature"] == 0.5
+    assert kwargs["max_tokens"] == claude_client.DEFAULT_MAX_TOKENS
+    assert kwargs["messages"][0] == {"role": "system", "content": claude_client.SYSTEM_PROMPT}
+    assert kwargs["messages"][1] == {"role": "user", "content": "Annual leave?"}
+
+
+def test_model_argument_overrides_env(env: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("CLAUDE_MODEL")
+    fake = MagicMock()
+    fake.chat.completions.create.return_value = _completion("ok", 1, 1)
+    with patch.object(claude_client, "build_client", return_value=fake):
+        ask_model("Q?", model="other/model")
+    assert fake.chat.completions.create.call_args.kwargs["model"] == "other/model"
+
+
+def test_ask_model_wraps_api_error(env: None) -> None:
+    request = httpx.Request("POST", ENV["OPENROUTER_BASE_URL"])
+    error = APIStatusError(
+        "Unauthorized", response=httpx.Response(401, request=request), body=None
+    )
+    fake = MagicMock()
+    fake.chat.completions.create.side_effect = error
+    with (
+        patch.object(claude_client, "build_client", return_value=fake),
+        pytest.raises(ClaudeClientError, match="HTTP 401"),
+    ):
+        ask_model("Annual leave?")
+
+
+def test_ask_model_rejects_empty_question(env: None) -> None:
+    with pytest.raises(ClaudeClientError, match="empty"):
+        ask_model("   ")
