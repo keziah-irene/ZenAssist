@@ -16,7 +16,9 @@ from app.answer_schema import (
     validate_answer_json,
     write_answer_schema,
 )
-from app.models import Answer
+from app.models import DOC_ID_PATTERN, SECTION_PATTERN, Answer, Citation
+
+CITE = {"doc_id": "POL-HR-001", "section": "1.1"}
 
 
 def test_schema_comes_from_answer_model() -> None:
@@ -29,8 +31,17 @@ def test_schema_fields_and_rules() -> None:
     assert set(schema["properties"]) == {"answer", "citations", "confidence", "abstained"}
     assert schema["required"] == ["answer", "confidence"]
     assert schema["properties"]["confidence"]["enum"] == ["low", "medium", "high"]
-    assert schema["properties"]["citations"]["items"]["type"] == "string"
+    assert schema["properties"]["citations"]["items"] == {"$ref": "#/$defs/Citation"}
     assert schema["properties"]["abstained"]["default"] is False
+    assert schema["additionalProperties"] is False
+
+
+def test_schema_citation_rules() -> None:
+    citation = get_answer_schema()["$defs"]["Citation"]
+    assert citation["required"] == ["doc_id", "section"]
+    assert citation["properties"]["doc_id"]["pattern"] == DOC_ID_PATTERN
+    assert citation["properties"]["section"]["pattern"] == SECTION_PATTERN
+    assert citation["additionalProperties"] is False
 
 
 def test_returned_schema_is_a_copy() -> None:
@@ -50,19 +61,21 @@ def test_write_and_load_round_trip(tmp_path: Path) -> None:
 
 def test_validate_answer_json_accepts_valid_output() -> None:
     raw = json.dumps(
-        {"answer": "You get 18 days.", "citations": ["POL-HR-001"], "confidence": "high"}
+        {"answer": "You get 18 days.", "citations": [CITE], "confidence": "high"}
     )
     answer = validate_answer_json(raw)
-    assert answer.citations == ["POL-HR-001"] and answer.abstained is False
+    assert answer.citations == [Citation(**CITE)] and answer.abstained is False
 
 
 @pytest.mark.parametrize(
     "payload",
     [
         {"answer": "18 days", "confidence": "high"},  # no citations, not abstained
-        {"answer": "   ", "citations": ["POL-HR-001"], "confidence": "high"},  # blank
-        {"answer": "18 days", "citations": ["POL-HR-001"], "confidence": "certain"},
-        {"citations": ["POL-HR-001"], "confidence": "high"},  # missing answer
+        {"answer": "18 days", "citations": ["POL-HR-001"], "confidence": "high"},  # string citation
+        {"answer": "18 days", "citations": [{"doc_id": "POL-HR-001"}], "confidence": "high"},  # no section
+        {"answer": "   ", "citations": [CITE], "confidence": "high"},  # blank
+        {"answer": "18 days", "citations": [CITE], "confidence": "certain"},
+        {"citations": [CITE], "confidence": "high"},  # missing answer
     ],
 )
 def test_validate_answer_json_rejects_rule_breaks(payload: dict[str, object]) -> None:

@@ -33,11 +33,20 @@ class ClaudeClientError(Exception):
 
 @dataclass(frozen=True)
 class ModelResponse:
-    """The model's answer plus token usage."""
+    """The model's answer plus token usage and why the response ended.
+
+    finish_reason is OpenRouter's normalised value (e.g. "stop", "length",
+    "content_filter", "error"); native_finish_reason is the provider's own value
+    (e.g. "end_turn", "max_tokens", "refusal"); refusal is the provider's refusal
+    message, if any. All three are None when not reported.
+    """
 
     answer: str
     input_tokens: int
     output_tokens: int
+    finish_reason: str | None = None
+    native_finish_reason: str | None = None
+    refusal: str | None = None
 
 
 @dataclass(frozen=True)
@@ -120,13 +129,22 @@ def ask_model(
     if not completion.choices:
         raise ClaudeClientError("OpenRouter returned no choices.")
 
-    answer = completion.choices[0].message.content or ""
+    choice = completion.choices[0]
+    answer = choice.message.content or ""
     usage = completion.usage
     return ModelResponse(
         answer=answer.strip(),
         input_tokens=usage.prompt_tokens if usage else 0,
         output_tokens=usage.completion_tokens if usage else 0,
+        finish_reason=_optional_str(getattr(choice, "finish_reason", None)),
+        native_finish_reason=_optional_str(getattr(choice, "native_finish_reason", None)),
+        refusal=_optional_str(getattr(choice.message, "refusal", None)),
     )
+
+
+def _optional_str(value: object) -> str | None:
+    """Return value as a non-empty string, or None."""
+    return str(value) if value else None
 
 
 if __name__ == "__main__":

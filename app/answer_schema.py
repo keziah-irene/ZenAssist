@@ -4,8 +4,10 @@ The schema is generated from app.models.Answer with model_json_schema(), so the
 Pydantic model stays the single source of truth. A copy is saved to
 app/schemas/answer.schema.json for inspection and for tools that need a file.
 
-Note: JSON schema cannot express every Answer rule (blank-string rejection and
-"citations required unless abstained" are Python validators). Always validate
+Note: JSON schema cannot express every Answer rule (blank-string rejection,
+"citations required unless abstained" and "abstained means low confidence" are
+Python validators). Unknown fields are rejected (additionalProperties: false).
+Always validate
 model output with Answer.model_validate() / validate_answer_json() as well.
 
 Regenerate the saved file after changing Answer:

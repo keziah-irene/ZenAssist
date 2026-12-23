@@ -46,7 +46,7 @@ def test_same_settings_for_both_models(mc: ModuleType) -> None:
     questions = [mc.Question("Q1", "Leave?")]
     with patch.object(mc, "ask_model", return_value=ModelResponse("I don't know.", 50, 9)) as m:
         results = mc.run_experiment(MODELS, questions)
-    calls = [c.kwargs | {"q": c.args[0]} for c in m.call_args_list]
+    calls = [{**c.kwargs, "q": c.args[0]} for c in m.call_args_list]
     assert [c["model"] for c in calls] == ["fast/m", "capable/m"]
     assert all(c["temperature"] == mc.TEMPERATURE and c["q"] == "Leave?" for c in calls)
     assert all(r.status == mc.STATUS_OK and r.latency_s >= 0 for r in results)
