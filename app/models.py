@@ -40,6 +40,8 @@ NonBlankStr = Annotated[str, AfterValidator(_reject_blank)]
 # Policy IDs look like POL-HR-001; sections are numbered like 1.1 in data/policies.
 DOC_ID_PATTERN = r"^POL-[A-Z]+-[0-9]{3}$"
 SECTION_PATTERN = r"^[0-9]+\.[0-9]+$"
+# Number of a '## N. Title' heading, e.g. 2.
+SECTION_NUMBER_PATTERN = r"^[0-9]+$"
 
 # Limits question size: caps token cost per request and the size of injection payloads.
 MIN_QUESTION_LENGTH = 3
@@ -56,6 +58,66 @@ class Document(BaseModel):
     source_file: NonBlankStr = Field(description="File name, e.g. POL-HR-001.md")
     type: Literal["md", "json"]
     char_count: int = Field(ge=0, description="Characters in the document body")
+
+
+class Clause(BaseModel):
+    """A numbered clause such as 2.1, with any wrapped lines joined into one line."""
+
+    number: str = Field(pattern=SECTION_PATTERN, description="Clause number, e.g. 2.1")
+    text: NonBlankStr = Field(description="Clause text without its number")
+
+
+class Section(BaseModel):
+    """A '## N. Title' section of a policy body, or the text before the first heading."""
+
+    number: str | None = Field(
+        default=None, pattern=SECTION_NUMBER_PATTERN, description="Section number, e.g. 2"
+    )
+    title: str | None = Field(default=None, description="Heading text without its number")
+    text: str = Field(description="Section text: one line per clause or paragraph")
+    clauses: list[Clause] = Field(default_factory=list)
+
+
+class PolicyDocument(Document):
+    """A Document with its full body text and parsed sections, for ingestion."""
+
+    body: str = Field(description="Complete document body (Markdown), unchanged")
+    sections: list[Section] = Field(default_factory=list)
+    category: NonBlankStr | None = Field(
+        default=None, description="Optional 'category' front matter field, e.g. HR"
+    )
+
+
+class PolicySection(BaseModel):
+    """One numbered clause (e.g. 2.1) of a policy, with its document's metadata attached.
+
+    This is the unit that will be embedded and retrieved, and that answers cite.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    section_id: str = Field(description="Unique ID: doc_id#section, e.g. POL-HR-001#2.1")
+    doc_id: str = Field(pattern=DOC_ID_PATTERN, description="Policy ID, e.g. POL-HR-001")
+    title: NonBlankStr = Field(description="Document title")
+    owner: NonBlankStr
+    version: NonBlankStr
+    category: NonBlankStr = Field(description="Policy category, e.g. HR, IT, FIN, SEC")
+    source_file: NonBlankStr
+    section: str = Field(pattern=SECTION_PATTERN, description="Clause number, e.g. 2.1")
+    heading: str | None = Field(default=None, description="Parent heading, e.g. '2. Sick Leave'")
+    text: NonBlankStr = Field(description="Complete clause text, wrapped lines joined")
+
+
+class Chunk(PolicySection):
+    """A piece of a PolicySection sized for embedding, with all of its metadata.
+
+    A short section is one chunk (chunk_id == section_id); a long one is split at
+    sentence boundaries into chunks with IDs like POL-HR-001#2.1-1, -2, ...
+    """
+
+    chunk_id: str = Field(description="Unique chunk ID, e.g. POL-HR-001#2.1 or POL-HR-001#2.1-2")
+    chunk_index: int = Field(ge=1, description="Position of this chunk in its section, from 1")
+    chunk_count: int = Field(ge=1, description="Number of chunks the section was split into")
 
 
 class Question(BaseModel):

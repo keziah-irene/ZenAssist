@@ -1,9 +1,17 @@
-"""Load policy documents (.md with front matter, .json) and output their metadata as JSON."""
+"""Load policy documents (.md with front matter, .json).
+
+- load_documents(): metadata records as dicts (printed as JSON by main()).
+- load_policy_documents(): PolicyDocument models with the full body and parsed sections.
+"""
 
 import json
+import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, TypeVar, cast
+
+from app.models import Clause, PolicyDocument, Section
 
 SUPPORTED_EXTENSIONS = {".md", ".json"}
 FRONT_MATTER_DELIMITER = "---"
@@ -12,6 +20,16 @@ REQUIRED_FIELDS = ("doc_id", "title", "owner", "version")
 TEXT_FIELDS = ("doc_id", "title", "owner")
 # utf-8-sig reads plain UTF-8 and also removes a leading byte-order mark (BOM).
 FILE_ENCODING = "utf-8-sig"
+
+# '## 2. Sick Leave' -> number '2', title 'Sick Leave'; '## Overview' -> no number.
+HEADING_RE = re.compile(r"^##\s+(?:(?P<number>\d+)\.\s+)?(?P<title>.+?)\s*$")
+# '2.1 Employees receive ...' -> section '2', clause '2.1', text 'Employees receive ...'.
+CLAUSE_RE = re.compile(r"^(?P<number>(?P<section>\d+)\.\d+)\s+(?P<text>.*)$")
+
+T = TypeVar("T")
+
+
+# ---------- Front matter and file reading ----------
 
 
 def parse_front_matter(text: str) -> tuple[dict[str, str], str]:
@@ -47,14 +65,13 @@ def _strip_matching_quotes(value: str) -> str:
     return value
 
 
-def load_markdown(path: Path) -> dict[str, Any]:
-    """Load a markdown policy file with front matter."""
-    fields, body = parse_front_matter(path.read_text(encoding=FILE_ENCODING))
-    return build_record(fields, body, path)
+def read_markdown(path: Path) -> tuple[dict[str, Any], str]:
+    """Read a markdown policy file, returning (front matter fields, body)."""
+    return parse_front_matter(path.read_text(encoding=FILE_ENCODING))
 
 
-def load_json(path: Path) -> dict[str, Any]:
-    """Load a JSON policy file."""
+def read_json(path: Path) -> tuple[dict[str, Any], str]:
+    """Read a JSON policy file, returning (fields, content)."""
     try:
         data = json.loads(path.read_text(encoding=FILE_ENCODING))
     except json.JSONDecodeError as error:
@@ -65,7 +82,29 @@ def load_json(path: Path) -> dict[str, Any]:
     content = data.get("content")
     if not isinstance(content, str):
         raise ValueError("Missing or invalid content")  # noqa: TRY004  # bad file content; see above
-    return build_record(data, content, path)
+    return data, content
+
+
+READERS: dict[str, Callable[[Path], tuple[dict[str, Any], str]]] = {
+    ".md": read_markdown,
+    ".json": read_json,
+}
+
+
+def read_document(path: Path) -> tuple[dict[str, Any], str]:
+    """Check the file is supported and non-empty, then return (fields, body).
+
+    Raises ValueError with the reason if the file cannot be read.
+    """
+    extension = path.suffix.lower()
+    if extension not in SUPPORTED_EXTENSIONS:
+        raise ValueError(f"Unsupported extension '{extension or '(none)'}'")
+    if path.stat().st_size == 0:
+        raise ValueError("Empty file")
+    return READERS[extension](path)
+
+
+# ---------- Metadata records ----------
 
 
 def _is_blank(value: Any) -> bool:
@@ -100,33 +139,158 @@ def build_record(fields: dict[str, Any], body: str, path: Path) -> dict[str, Any
     }
 
 
-LOADERS = {".md": load_markdown, ".json": load_json}
+def load_markdown(path: Path) -> dict[str, Any]:
+    """Load a markdown policy file with front matter."""
+    return build_record(*read_markdown(path), path)
+
+
+def load_json(path: Path) -> dict[str, Any]:
+    """Load a JSON policy file."""
+    return build_record(*read_json(path), path)
 
 
 def load_document(path: Path) -> dict[str, Any]:
-    """Load one document, raising ValueError with the reason if it cannot be loaded."""
+    """Load one document's metadata, raising ValueError with the reason if it cannot be loaded."""
+    return build_record(*read_document(path), path)
+
+
+# ---------- Section parsing ----------
+
+
+def document_type(path: Path) -> Literal["md", "json"]:
+    """Document.type for a supported file: its extension without the dot."""
     extension = path.suffix.lower()
     if extension not in SUPPORTED_EXTENSIONS:
         raise ValueError(f"Unsupported extension '{extension or '(none)'}'")
-    if path.stat().st_size == 0:
-        raise ValueError("Empty file")
-    return LOADERS[extension](path)
+    return cast(Literal["md", "json"], extension.lstrip("."))
 
 
-def load_documents(directory: Path) -> list[dict[str, Any]]:
-    """Load all documents in a directory, sorted by doc_id, reporting skipped files on stderr.
+def join_wrapped_lines(lines: list[str], section_number: str | None) -> list[str]:
+    """Merge wrapped lines into logical lines: one per clause or paragraph.
+
+    A new logical line starts at a clause number (e.g. 2.1) or after a blank line.
+    A clause number only counts if it belongs to this section, so a wrapped line
+    that happens to start with '1.5 days' inside section 3 is treated as wrapped text.
+    """
+    logical: list[str] = []
+    continuing = False
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line:
+            continuing = False
+        elif continuing and not _starts_clause(line, section_number):
+            logical[-1] = f"{logical[-1]} {line}"
+        else:
+            logical.append(line)
+            continuing = True
+    return logical
+
+
+def _starts_clause(line: str, section_number: str | None) -> bool:
+    """True if the line starts a numbered clause belonging to this section."""
+    match = CLAUSE_RE.match(line)
+    return match is not None and section_number in (None, match["section"])
+
+
+def parse_clauses(logical_lines: list[str], section_number: str | None) -> list[Clause]:
+    """Turn logical lines that start with this section's clause number into Clauses."""
+    clauses: list[Clause] = []
+    for line in logical_lines:
+        match = CLAUSE_RE.match(line)
+        if match and section_number in (None, match["section"]) and match["text"].strip():
+            clauses.append(Clause(number=match["number"], text=match["text"]))
+    return clauses
+
+
+def build_section(number: str | None, title: str | None, lines: list[str]) -> Section:
+    """Build a Section from its heading parts and raw body lines."""
+    logical_lines = join_wrapped_lines(lines, number)
+    return Section(
+        number=number,
+        title=title,
+        text="\n".join(logical_lines),
+        clauses=parse_clauses(logical_lines, number),
+    )
+
+
+def parse_sections(body: str) -> list[Section]:
+    """Split a Markdown body into Sections at '## ' headings.
+
+    Section numbers are taken from the headings as written; gaps (e.g. a body that
+    starts at section 2) are kept. Non-blank text before the first heading becomes a
+    Section without a number or title, so a body with no headings is one Section.
+    """
+    sections: list[Section] = []
+    number: str | None = None
+    title: str | None = None
+    lines: list[str] = []
+    in_heading_section = False
+
+    for line in body.splitlines():
+        heading = HEADING_RE.match(line.strip())
+        if heading:
+            if in_heading_section or any(text.strip() for text in lines):
+                sections.append(build_section(number, title, lines))
+            number, title, lines = heading["number"], heading["title"], []
+            in_heading_section = True
+        else:
+            lines.append(line)
+
+    if in_heading_section or any(text.strip() for text in lines):
+        sections.append(build_section(number, title, lines))
+    return sections
+
+
+def load_policy_document(path: Path) -> PolicyDocument:
+    """Load one document with its full body and sections.
+
+    Raises ValueError (pydantic's ValidationError included) if it cannot be loaded.
+    """
+    fields, body = read_document(path)
+    record = build_record(fields, body, path)
+    return PolicyDocument(
+        **record,
+        type=document_type(path),
+        body=body,
+        sections=parse_sections(body),
+        category=optional_text(fields.get("category")),
+    )
+
+
+def optional_text(value: Any) -> str | None:
+    """Return a stripped string for an optional field, or None if missing, blank or not text."""
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+# ---------- Directory loading ----------
+
+
+def _load_directory(directory: Path, load: Callable[[Path], T]) -> list[T]:
+    """Apply `load` to each visible file, reporting skipped files on stderr.
 
     Hidden files (names starting with '.') are ignored.
     """
-    records: list[dict[str, Any]] = []
+    loaded: list[T] = []
     for path in directory.iterdir():
         if not path.is_file() or path.name.startswith("."):
             continue
         try:
-            records.append(load_document(path))
+            loaded.append(load(path))
         except (OSError, ValueError) as error:
             print(f"Skipped {path.name}: {error}", file=sys.stderr)
-    return sorted(records, key=lambda record: record["doc_id"])
+    return loaded
+
+
+def load_documents(directory: Path) -> list[dict[str, Any]]:
+    """Load all documents' metadata, sorted by doc_id, reporting skipped files on stderr."""
+    return sorted(_load_directory(directory, load_document), key=lambda record: record["doc_id"])
+
+
+def load_policy_documents(directory: Path) -> list[PolicyDocument]:
+    """Load all documents with body and sections, sorted by doc_id; skips as load_documents."""
+    return sorted(_load_directory(directory, load_policy_document), key=lambda doc: doc.doc_id)
 
 
 def main() -> None:
