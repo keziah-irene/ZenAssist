@@ -10,19 +10,20 @@ from fastapi import FastAPI, HTTPException, status
 from fastapi.responses import StreamingResponse
 from openai import APIConnectionError, APIStatusError, OpenAIError
 
+from app.ingestion import IngestionError
 from app.models import Answer, Question
-from app.structured_output import StructuredOutputError, get_structured_answer
+from app.rag import PromptTemplateError
+from app.rag_answer import answer_with_rag
+from app.structured_output import StructuredOutputError
 
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="ZenAssist")
 
-# Day 9 has no retrieval yet, so the model gets no policy context and should abstain.
-NO_CONTEXT = ""
-
 # Messages shown to the caller. They never include provider text, keys or model output.
 UNAVAILABLE_MESSAGE = "The answer service is busy or took too long to respond. Please try again shortly."
 PROVIDER_ERROR_MESSAGE = "The answer service could not complete this request. Please contact the helpdesk if it continues."
+SEARCH_UNAVAILABLE_MESSAGE = "The policy search is unavailable. Please contact the helpdesk if it continues."
 
 # Provider failures that are temporary: worth trying again later (HTTP 503).
 TEMPORARY_STATUS_CODES = {408, 429}
@@ -43,13 +44,14 @@ def health() -> dict[str, str]:
 
 @app.post("/ask", response_model=Answer)
 def ask(question: Question) -> Answer:
-    """Answer an employee question with a validated Answer from the model.
+    """Answer an employee question from the policy documents, with citations.
 
     Defined with `def` (not `async def`) so FastAPI runs the blocking model call
     in a worker thread instead of blocking the event loop.
 
     Returns 503 for temporary provider problems (timeout, connection, rate limit,
-    provider server error) and 502 for other provider or configuration failures.
+    provider server error) or if the policies cannot be searched, and 502 for other
+    provider or configuration failures.
     """
     return answer_question(question)
 
@@ -75,9 +77,18 @@ def answer_question(question: Question) -> Answer:
     """Get a validated Answer for the question, or raise a safe 502/503 HTTPException."""
     request_id = uuid.uuid4().hex[:8]
     try:
-        return get_structured_answer(question.text, NO_CONTEXT, question_id=request_id)
+        return answer_with_rag(question.text, question_id=request_id)
     except StructuredOutputError as exc:
         raise provider_failure(exc, request_id) from None
+    except (IngestionError, PromptTemplateError) as exc:
+        # Vector store, embedding model or prompt file problem. Log the type only: the
+        # message contains server paths.
+        logger.error(
+            "policy search failed request_id=%s error=%s", request_id, type(exc).__name__
+        )
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, SEARCH_UNAVAILABLE_MESSAGE
+        ) from None
 
 
 def split_into_chunks(text: str, words_per_chunk: int = STREAM_WORDS_PER_CHUNK) -> list[str]:

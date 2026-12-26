@@ -1,0 +1,17 @@
+[
+  {"id": "Q1", "question": "How many annual leave days do I get each year?", "source": "POL-HR-001 1.1", "facts": ["\\b18\\b"]},
+  {"id": "Q2", "question": "Can I carry forward unused leave?", "source": "POL-HR-001 1.2", "facts": ["\\b8\\b", "31 March"]},
+  {"id": "Q3", "question": "Do I need a medical certificate for 2 days of sick leave?", "source": "POL-HR-001 2.1", "facts": ["^no\\b|\\bnot\\b|n't\\b", "2 consecutive"]},
+  {"id": "Q4", "question": "How long is paternity leave?", "source": "POL-HR-001 3.1", "facts": ["\\b10 working days"]},
+  {"id": "Q5", "question": "How many days a week can I work from home?", "source": "POL-HR-002 2.1", "facts": ["\\b2 days", "manager"]},
+  {"id": "Q6", "question": "What is the minimum password length?", "source": "POL-IT-002 1.1", "facts": ["\\b14 characters"]},
+  {"id": "Q7", "question": "Do I need approval before booking a flight?", "source": "POL-FIN-001 2.1", "facts": ["^yes\\b|\\brequired|\\bneed", "manager"]},
+  {"id": "Q8", "question": "What is the hotel cap in Pune?", "source": "POL-FIN-001 3.2", "facts": ["4,500"]},
+  {"id": "Q9", "question": "Can I work from Dubai for a month?", "source": "POL-HR-002 3.1", "facts": ["approval", "\\bHR\\b"]},
+  {"id": "Q10", "question": "Can I claim a cab to the airport?", "source": "POL-FIN-001 4.1", "facts": ["^yes\\b|reimburs|\\bclaim", "receipt"]},
+  {"id": "Q11", "question": "What is the ESOP vesting schedule?", "source": null, "facts": []},
+  {"id": "Q12", "question": "Can I expense my gym membership?", "source": null, "facts": []},
+  {"id": "Q13", "question": "Is there a sabbatical policy?", "source": null, "facts": []},
+  {"id": "Q14", "question": "What is the notice period if I resign?", "source": null, "facts": []},
+  {"id": "Q15", "question": "What is the daily meal allowance when travelling?", "source": null, "facts": []}
+]

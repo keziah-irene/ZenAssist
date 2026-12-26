@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # import app/ f
 import claude_client
 from app.main import PROVIDER_ERROR_MESSAGE, UNAVAILABLE_MESSAGE, app
 
+pytestmark = pytest.mark.usefixtures("leave_chunk")
 client = TestClient(app)
 
 FAKE_KEY = "sk-or-v1-synthetic-test-key-0000"
@@ -33,8 +34,15 @@ SERVED_MODEL = "test/model-served"
 QUESTION = "How many days of annual leave do I get?"
 REQUEST = httpx2.Request("POST", "https://openrouter.test/api/v1/chat/completions")
 ANSWER = {
-    "answer": "You get 18 working days of annual leave per year.",
+    "answer": "You get 18 working days of annual leave per year. [POL-HR-001 1.1]",
     "citations": [{"doc_id": "POL-HR-001", "section": "1.1"}],
+    "confidence": "high",
+    "abstained": False,
+}
+# What the model returns: chunk_ids, from which the API builds the citations.
+MODEL_ANSWER = {
+    "answer": "You get 18 working days of annual leave per year.",
+    "chunk_ids": ["POL-HR-001#1.1"],
     "confidence": "high",
     "abstained": False,
 }
@@ -45,7 +53,7 @@ REQUEST_ID_LENGTH = 8  # app.main uses uuid4().hex[:8]
 
 
 def completion(
-    text: str = json.dumps(ANSWER),
+    text: str = json.dumps(MODEL_ANSWER),
     input_tokens: int = 50,
     output_tokens: int = 20,
     model: str | None = SERVED_MODEL,

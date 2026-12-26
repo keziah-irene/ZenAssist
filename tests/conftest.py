@@ -1,8 +1,13 @@
 """Shared pytest fixtures."""
 
+import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # import app/ from any directory
+
+from app.retrieval import SearchResult
 
 
 @pytest.fixture(autouse=True)
@@ -11,3 +16,20 @@ def usage_log_in_tmp(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     path = tmp_path / "logs" / "llm_usage.jsonl"
     monkeypatch.setenv("LLM_USAGE_LOG", str(path))
     return path
+
+
+@pytest.fixture
+def leave_chunk(monkeypatch: pytest.MonkeyPatch) -> SearchResult:
+    """Make retrieval return one annual leave chunk, so API tests need no vector store."""
+    chunk = SearchResult(
+        rank=1,
+        chunk_id="POL-HR-001#1.1",
+        text="Employees receive 18 working days of annual leave per calendar year.",
+        doc_id="POL-HR-001",
+        section="1.1",
+        distance=0.3,
+        score=0.7,
+        metadata={},
+    )
+    monkeypatch.setattr("app.rag_answer.retrieve_chunks", lambda *args: [chunk])
+    return chunk
