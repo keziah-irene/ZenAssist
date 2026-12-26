@@ -150,7 +150,7 @@ def test_invalid_concurrency_is_rejected(tmp_path: Path) -> None:
 def test_command_line_async_option(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr("app.ingestion.Model2VecEmbedder", FakeEmbedder)
+    monkeypatch.setattr("app.ingestion.create_embedder", FakeEmbedder)
     monkeypatch.setattr(
         "app.ingestion.ingest_policies", lambda *a, **k: pytest.fail("used the sync version")
     )

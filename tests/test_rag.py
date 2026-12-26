@@ -9,7 +9,7 @@ import pytest
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))  # so app/ imports from any working directory
 
-from app.ingestion import ingest_chunks
+from app.ingestion import VectorStoreError, ingest_chunks
 from app.models import Chunk
 from app.rag import (
     PROMPT_PATH,
@@ -101,6 +101,13 @@ def test_blank_question_is_rejected(tmp_path: Path) -> None:
 def test_missing_store_is_reported(tmp_path: Path) -> None:
     with pytest.raises(VectorStoreNotFoundError, match="No vector database found"):
         retrieve_chunks("sick leave", tmp_path / "missing", KeywordEmbedder())
+
+
+def test_store_built_with_another_model_is_an_error(tmp_path: Path) -> None:
+    store = make_store(tmp_path / "db", ["1.1"])
+
+    with pytest.raises(VectorStoreError, match="built with 'keyword-model'.*--rebuild"):
+        retrieve_chunks("sick leave", store)
 
 
 # ---------- Context and prompt ----------

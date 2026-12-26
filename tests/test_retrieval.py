@@ -12,12 +12,18 @@ import pytest
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))  # so loader.py and app/ import from any working directory
 
-from app.ingestion import EmbeddingError, VectorStoreError, ingest_chunks
+from app.ingestion import (
+    QUESTION_PREFIXES,
+    EmbeddingError,
+    VectorStoreError,
+    ingest_chunks,
+)
 from app.models import MAX_QUESTION_LENGTH, Chunk
 from app.retrieval import (
     InvalidQueryError,
     SearchResult,
     VectorStoreNotFoundError,
+    embed_question,
     main,
     search,
 )
@@ -215,6 +221,25 @@ def test_default_embedder_uses_model_stored_with_collection(
 def test_embedding_failure_is_clear(store: Path) -> None:
     with pytest.raises(EmbeddingError, match="Embedding failed \\(RuntimeError: model crashed\\)"):
         search("sick leave", store_dir=store, embedder=FailingEmbedder())
+
+
+class RecordingEmbedder(KeywordEmbedder):
+    """Remembers the texts it was given."""
+
+    def embed(self, texts: list[str]) -> Sequence[Sequence[float]]:
+        self.texts = texts
+        return super().embed(texts)
+
+
+def test_question_prefix_is_added_only_for_models_that_need_it() -> None:
+    [(model_name, prefix)] = QUESTION_PREFIXES.items()
+    with_prefix, without = RecordingEmbedder(model_name), RecordingEmbedder("other-model")
+
+    embed_question("sick leave", with_prefix)
+    embed_question("sick leave", without)
+
+    assert with_prefix.texts == [f"{prefix}sick leave"]
+    assert without.texts == ["sick leave"]
 
 
 # ---------- CLI ----------

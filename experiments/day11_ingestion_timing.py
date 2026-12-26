@@ -43,6 +43,7 @@ from app.settings import DEFAULT_POLICY_DIR
 
 OUTPUT_PATH = ROOT / "docs" / "day11_ingestion_timing.md"
 DEFAULT_RUNS = 10
+MODEL_NAME = "minishlab/potion-base-8M"  # the default model when the timings were recorded
 SIMULATED_DELAY_SECONDS = 0.05
 
 Task = Callable[[Path], object]
@@ -210,7 +211,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
     if args.runs < 1:
         parser.error("--runs must be at least 1")
-    embedder = Model2VecEmbedder()
+    embedder = Model2VecEmbedder(MODEL_NAME)
     chunks = compare_stores(DEFAULT_POLICY_DIR, embedder)  # also loads the model
     timings = [
         timing

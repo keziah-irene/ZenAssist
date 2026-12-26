@@ -27,7 +27,7 @@ if str(ROOT) not in sys.path:
 from day8_structured_test import QUESTIONS
 from day10_search_evaluation import expected_chunk_ids, read_question_table
 
-from app.ingestion import EmbeddingError, VectorStoreError
+from app.ingestion import DEFAULT_EMBEDDING_MODEL, EmbeddingError, VectorStoreError
 from app.models import Answer
 from app.rag import RAG_TOP_K, retrieve_chunks
 from app.rag_answer import MIN_RETRIEVAL_SCORE, generate_answer
@@ -36,7 +36,7 @@ from app.structured_output import StructuredOutputError
 
 QUESTIONS_PATH = ROOT / "docs" / "day11_threshold_questions.md"
 OUTPUT_PATH = ROOT / "docs" / "day11_threshold_selection.md"
-CANDIDATES = tuple(step * 5 / 100 for step in range(1, 11))  # 0.05 ... 0.50
+CANDIDATES = tuple(step * 5 / 100 for step in range(1, 20))  # 0.05 ... 0.95
 LIVE_WORKERS = 4
 
 
@@ -139,6 +139,7 @@ def build_report(scored: list[Scored], answers: list[Answer] | None = None) -> s
             f"**Threshold used by the app:** {MIN_RETRIEVAL_SCORE:.2f} "
             "(`MIN_RETRIEVAL_SCORE` in `app/rag_answer.py`)  "
         ),
+        f"**Embedding model:** `{DEFAULT_EMBEDDING_MODEL}`  ",
         f"**Score:** best of the top {RAG_TOP_K} chunks, 1 - cosine distance  ",
         f"**Questions:** {len(good)} answerable, {len(bad)} unanswerable (synthetic)",
         "",

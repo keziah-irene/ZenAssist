@@ -12,8 +12,8 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
-from app.ingestion import DEFAULT_VECTOR_DB_DIR, Embedder
-from app.retrieval import SearchResult, clean_question, search
+from app.ingestion import DEFAULT_EMBEDDING_MODEL, DEFAULT_VECTOR_DB_DIR, Embedder
+from app.retrieval import SearchResult, clean_question, get_embedder, search
 from app.settings import PROJECT_ROOT
 
 # Separate from retrieval.DEFAULT_TOP_K (3), which the Day 10 search review relies on.
@@ -38,8 +38,16 @@ def retrieve_chunks(
 
     Each result has chunk_id, doc_id, section, text and score. Fewer are returned if
     the store holds fewer chunks. Raises the same errors as app.retrieval.search().
+
+    The default embedder is always DEFAULT_EMBEDDING_MODEL, so a store built with another
+    model is an error: its scores could not be compared with the abstention threshold.
     """
-    return search(question, top_k=RAG_TOP_K, store_dir=store_dir, embedder=embedder)
+    return search(
+        question,
+        top_k=RAG_TOP_K,
+        store_dir=store_dir,
+        embedder=embedder or get_embedder(DEFAULT_EMBEDDING_MODEL),
+    )
 
 
 def escape_delimiters(text: str) -> str:

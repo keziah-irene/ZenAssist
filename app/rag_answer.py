@@ -39,10 +39,10 @@ logger = logging.getLogger(__name__)
 
 # Below this best score (1 - cosine distance), abstain without calling Claude. It is the
 # highest 0.05 step that rejects none of the answerable test questions; evidence is in
-# docs/day11_threshold_selection.md. It only stops clearly unrelated questions: scores of
-# answerable and unanswerable questions overlap, so Claude decides the rest. Choose it
+# docs/day11_threshold_selection.md. Scores of answerable and unanswerable questions
+# overlap, so unanswerable ones also get through and Claude decides those. Choose it
 # again (experiments/day11_threshold_selection.py) if the policies or embedding model change.
-MIN_RETRIEVAL_SCORE = 0.20
+MIN_RETRIEVAL_SCORE = 0.55
 
 # Rule 2 must stay the abstain rule: the shared retry message refers to it by number.
 OUTPUT_PROMPT_TEMPLATE = """The user message contains your rules, the policy context and the question. Follow those rules, but return your reply as JSON:

@@ -1,7 +1,7 @@
 """Embed policy chunks and store them in a persistent ChromaDB collection.
 
 Pipeline: policies -> sections -> chunks (app/section_parser.py) -> embeddings
-(model2vec, runs locally) -> ChromaDB on disk (data/chroma/).
+(BGE, runs locally) -> ChromaDB on disk (data/chroma/).
 
 Ingestion is repeatable: chunks are upserted by their stable chunk_id
 (e.g. POL-HR-001#2.1), and chunks that no longer exist in the policies are deleted,
@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
 import chromadb
+import numpy as np
 from chromadb.config import Settings as ChromaSettings
 from chromadb.errors import NotFoundError
 
@@ -45,9 +46,19 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Local static embedding model (256 dimensions, ~30 MB, numpy only). Downloaded from
-# Hugging Face on first use and cached; chunk text never leaves the machine.
-DEFAULT_EMBEDDING_MODEL = "minishlab/potion-base-8M"
+# Local transformer model (384 dimensions), run with onnxruntime. Downloaded from Hugging
+# Face on first use and cached; chunk text never leaves the machine. On the 34 answerable
+# Day 11 threshold questions it put the right clause in the top 4 for all 34; the previous
+# model, minishlab/potion-base-8M, did so for 32.
+DEFAULT_EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+# A fixed version, so vectors stay comparable and a cached model needs no network access.
+BGE_REVISION = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
+BGE_MAX_TOKENS = 512
+BGE_BATCH_SIZE = 32
+# Text some models expect before a question (never before a stored chunk).
+QUESTION_PREFIXES = {
+    DEFAULT_EMBEDDING_MODEL: "Represent this sentence for searching relevant passages: "
+}
 DEFAULT_VECTOR_DB_DIR = PROJECT_ROOT / "data" / "chroma"
 DEFAULT_COLLECTION_NAME = "policy_chunks"
 # Records per ChromaDB write; well below Chroma's maximum batch size.
@@ -83,7 +94,7 @@ class Embedder(Protocol):
 class Model2VecEmbedder:
     """Embedder using a model2vec static model, loaded on first use."""
 
-    def __init__(self, model_name: str = DEFAULT_EMBEDDING_MODEL) -> None:
+    def __init__(self, model_name: str) -> None:
         self.model_name = model_name
         self._model: Any = None
 
@@ -112,6 +123,71 @@ class Model2VecEmbedder:
                 f"Embedding failed ({type(error).__name__}: {error})"
             ) from error
         return vectors
+
+
+class BgeEmbedder:
+    """Embedder for DEFAULT_EMBEDDING_MODEL using onnxruntime, loaded on first use."""
+
+    model_name = DEFAULT_EMBEDDING_MODEL
+
+    def __init__(self) -> None:
+        self._loaded: tuple[Any, Any] | None = None
+
+    def _load(self) -> tuple[Any, Any]:
+        """Load (tokenizer, session) once, raising EmbeddingError if they cannot be loaded."""
+        if self._loaded is None:
+            try:
+                from huggingface_hub import hf_hub_download
+                from onnxruntime import InferenceSession  # type: ignore[import-untyped]
+                from tokenizers import Tokenizer
+
+                tokenizer_file, model_file = (
+                    hf_hub_download(self.model_name, name, revision=BGE_REVISION)
+                    for name in ("tokenizer.json", "onnx/model.onnx")
+                )
+                tokenizer = Tokenizer.from_file(tokenizer_file)
+                tokenizer.enable_truncation(BGE_MAX_TOKENS)
+                tokenizer.enable_padding()
+                session = InferenceSession(model_file, providers=["CPUExecutionProvider"])
+                self._loaded = tokenizer, session
+            except Exception as error:
+                raise EmbeddingError(
+                    f"Could not load embedding model '{self.model_name}' "
+                    f"({type(error).__name__}: {error}). The first run needs internet "
+                    "access to download it from Hugging Face."
+                ) from error
+        return self._loaded
+
+    def embed(self, texts: list[str]) -> Sequence[Sequence[float]]:
+        """Return one vector per text: the model's output for the first ([CLS]) token."""
+        tokenizer, session = self._load()
+        vectors: list[list[float]] = []
+        try:
+            for start in range(0, len(texts), BGE_BATCH_SIZE):
+                encoded = tokenizer.encode_batch(texts[start : start + BGE_BATCH_SIZE])
+                ids = np.array([item.ids for item in encoded], dtype=np.int64)
+                mask = np.array([item.attention_mask for item in encoded], dtype=np.int64)
+                output = session.run(
+                    None,
+                    {
+                        "input_ids": ids,
+                        "attention_mask": mask,
+                        "token_type_ids": np.zeros_like(ids),
+                    },
+                )[0]
+                vectors.extend(output[:, 0].tolist())
+        except Exception as error:
+            raise EmbeddingError(
+                f"Embedding failed ({type(error).__name__}: {error})"
+            ) from error
+        return vectors
+
+
+def create_embedder(model_name: str = DEFAULT_EMBEDDING_MODEL) -> Embedder:
+    """The embedder for a model name. Names other than BGE are loaded with model2vec."""
+    if model_name == BgeEmbedder.model_name:
+        return BgeEmbedder()
+    return Model2VecEmbedder(model_name)
 
 
 def embedding_input(chunk: Chunk) -> str:
@@ -316,7 +392,7 @@ def ingest_policies(
     """Parse, chunk, embed and store every policy in `policy_dir`."""
     chunks = chunk_sections(parse_policy_sections(policy_dir), chunk_size, overlap_ratio)
     return ingest_chunks(
-        chunks, embedder or Model2VecEmbedder(), store_dir, DEFAULT_COLLECTION_NAME, rebuild
+        chunks, embedder or create_embedder(), store_dir, DEFAULT_COLLECTION_NAME, rebuild
     )
 
 
@@ -341,7 +417,7 @@ async def ingest_policies_async(
     return await asyncio.to_thread(
         ingest_chunks,
         chunks,
-        embedder or Model2VecEmbedder(),
+        embedder or create_embedder(),
         store_dir,
         DEFAULT_COLLECTION_NAME,
         rebuild,

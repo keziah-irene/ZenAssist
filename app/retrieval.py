@@ -22,10 +22,11 @@ from pydantic import BaseModel, Field
 from app.ingestion import (
     DEFAULT_COLLECTION_NAME,
     DEFAULT_VECTOR_DB_DIR,
+    QUESTION_PREFIXES,
     Embedder,
     EmbeddingError,
-    Model2VecEmbedder,
     VectorStoreError,
+    create_embedder,
     validate_embeddings,
 )
 from app.models import MAX_QUESTION_LENGTH, MIN_QUESTION_LENGTH
@@ -103,8 +104,8 @@ def open_existing_collection(
 
 @lru_cache(maxsize=4)
 def get_embedder(model_name: str) -> Embedder:
-    """A Model2VecEmbedder for `model_name`, created once per process (loading is slow)."""
-    return Model2VecEmbedder(model_name)
+    """The embedder for `model_name`, created once per process (loading is slow)."""
+    return create_embedder(model_name)
 
 
 def resolve_embedder(collection: "Collection", embedder: Embedder | None) -> Embedder:
@@ -122,15 +123,20 @@ def resolve_embedder(collection: "Collection", embedder: Embedder | None) -> Emb
         return get_embedder(stored_model)
     if embedder.model_name != stored_model:
         raise VectorStoreError(
-            f"Collection was built with '{stored_model}', not '{embedder.model_name}'"
+            f"Collection was built with '{stored_model}', not '{embedder.model_name}'. "
+            "Re-run ingestion with --rebuild."
         )
     return embedder
 
 
 def embed_question(question: str, embedder: Embedder) -> list[float]:
-    """Embed one question, raising EmbeddingError if the vector is unusable."""
+    """Embed one question, with the prefix its model expects, if any.
+
+    Raises EmbeddingError if the vector is unusable.
+    """
+    text = QUESTION_PREFIXES.get(embedder.model_name, "") + question
     try:
-        vectors = embedder.embed([question])
+        vectors = embedder.embed([text])
     except EmbeddingError:
         raise
     except Exception as error:

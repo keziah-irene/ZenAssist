@@ -33,7 +33,7 @@ def block_real_api_calls() -> Iterator[None]:
 
 
 def chunk(
-    chunk_id: str, section: str, doc_id: str = "POL-FIN-001", score: float = 0.5
+    chunk_id: str, section: str, doc_id: str = "POL-FIN-001", score: float = 0.7
 ) -> SearchResult:
     """A synthetic retrieved chunk."""
     return SearchResult(
