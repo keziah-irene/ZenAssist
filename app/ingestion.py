@@ -7,10 +7,15 @@ Ingestion is repeatable: chunks are upserted by their stable chunk_id
 (e.g. POL-HR-001#2.1), and chunks that no longer exist in the policies are deleted,
 so re-running never creates duplicates.
 
+ingest_policies() is synchronous; ingest_policies_async() reads the files concurrently and
+gives the same stored result.
+
 Run:  python -m app.ingestion [--policy-dir DIR] [--db-dir DIR] [--chunk-size N] [--rebuild]
+      [--async]
 """
 
 import argparse
+import asyncio
 import logging
 import math
 import sys
@@ -29,9 +34,11 @@ from app.section_parser import (
     DEFAULT_CHUNK_SIZE,
     DEFAULT_OVERLAP_RATIO,
     chunk_sections,
+    documents_to_sections,
     parse_policy_sections,
 )
 from app.settings import DEFAULT_POLICY_DIR, PROJECT_ROOT
+from loader import MAX_CONCURRENT_FILES, load_policy_documents_async
 
 if TYPE_CHECKING:
     from chromadb.api.models.Collection import Collection
@@ -313,6 +320,34 @@ def ingest_policies(
     )
 
 
+async def ingest_policies_async(
+    policy_dir: Path = DEFAULT_POLICY_DIR,
+    store_dir: Path = DEFAULT_VECTOR_DB_DIR,
+    embedder: Embedder | None = None,
+    chunk_size: int = DEFAULT_CHUNK_SIZE,
+    overlap_ratio: float = DEFAULT_OVERLAP_RATIO,
+    rebuild: bool = False,
+    max_concurrency: int = MAX_CONCURRENT_FILES,
+) -> IngestionResult:
+    """Same result as ingest_policies(), reading the policy files concurrently.
+
+    Only file loading is concurrent. Embedding is one batch and there is one writer, run
+    in a worker thread so the event loop stays free. That keeps ingest_chunks()'s
+    guarantees: nothing is written unless every embedding is valid, and chunks of
+    removed policies are deleted.
+    """
+    documents = await load_policy_documents_async(policy_dir, max_concurrency)
+    chunks = chunk_sections(documents_to_sections(documents), chunk_size, overlap_ratio)
+    return await asyncio.to_thread(
+        ingest_chunks,
+        chunks,
+        embedder or Model2VecEmbedder(),
+        store_dir,
+        DEFAULT_COLLECTION_NAME,
+        rebuild,
+    )
+
+
 # ---------- Command line ----------
 
 
@@ -326,7 +361,31 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--rebuild", action="store_true", help="delete and recreate the collection"
     )
+    parser.add_argument(
+        "--async", dest="use_async", action="store_true", help="read policy files concurrently"
+    )
     return parser.parse_args(argv)
+
+
+def run_ingestion(args: argparse.Namespace) -> IngestionResult:
+    """Run the synchronous or asynchronous pipeline with the command-line options."""
+    if args.use_async:
+        return asyncio.run(
+            ingest_policies_async(
+                args.policy_dir,
+                args.db_dir,
+                chunk_size=args.chunk_size,
+                overlap_ratio=args.overlap_ratio,
+                rebuild=args.rebuild,
+            )
+        )
+    return ingest_policies(
+        args.policy_dir,
+        args.db_dir,
+        chunk_size=args.chunk_size,
+        overlap_ratio=args.overlap_ratio,
+        rebuild=args.rebuild,
+    )
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -335,13 +394,7 @@ def main(argv: list[str] | None = None) -> None:
     if not args.policy_dir.is_dir():
         sys.exit(f"Policy directory not found: {args.policy_dir}")
     try:
-        result = ingest_policies(
-            args.policy_dir,
-            args.db_dir,
-            chunk_size=args.chunk_size,
-            overlap_ratio=args.overlap_ratio,
-            rebuild=args.rebuild,
-        )
+        result = run_ingestion(args)
     except (IngestionError, ValueError) as error:
         sys.exit(f"Ingestion failed: {error}")
     print(

@@ -2,12 +2,14 @@
 
 - load_documents(): metadata records as dicts (printed as JSON by main()).
 - load_policy_documents(): PolicyDocument models with the full body and parsed sections.
+- load_policy_documents_async(): the same result, reading several files at once.
 """
 
+import asyncio
 import json
 import re
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, Literal, TypeVar, cast
 
@@ -20,6 +22,8 @@ REQUIRED_FIELDS = ("doc_id", "title", "owner", "version")
 TEXT_FIELDS = ("doc_id", "title", "owner")
 # utf-8-sig reads plain UTF-8 and also removes a leading byte-order mark (BOM).
 FILE_ENCODING = "utf-8-sig"
+# Most files read at the same time by load_policy_documents_async().
+MAX_CONCURRENT_FILES = 8
 
 # '## 2. Sick Leave' -> number '2', title 'Sick Leave'; '## Overview' -> no number.
 HEADING_RE = re.compile(r"^##\s+(?:(?P<number>\d+)\.\s+)?(?P<title>.+?)\s*$")
@@ -267,20 +271,30 @@ def optional_text(value: Any) -> str | None:
 # ---------- Directory loading ----------
 
 
-def _load_directory(directory: Path, load: Callable[[Path], T]) -> list[T]:
-    """Apply `load` to each visible file, reporting skipped files on stderr.
+def _visible_files(directory: Path) -> list[Path]:
+    """Files in `directory`, without hidden files (names starting with '.')."""
+    return [
+        path for path in directory.iterdir() if path.is_file() and not path.name.startswith(".")
+    ]
 
-    Hidden files (names starting with '.') are ignored.
-    """
-    loaded: list[T] = []
-    for path in directory.iterdir():
-        if not path.is_file() or path.name.startswith("."):
-            continue
-        try:
-            loaded.append(load(path))
-        except (OSError, ValueError) as error:
-            print(f"Skipped {path.name}: {error}", file=sys.stderr)
-    return loaded
+
+def _load_or_skip(path: Path, load: Callable[[Path], T]) -> T | None:
+    """Apply `load` to a file, or report it as skipped on stderr and return None."""
+    try:
+        return load(path)
+    except (OSError, ValueError) as error:
+        print(f"Skipped {path.name}: {error}", file=sys.stderr)
+        return None
+
+
+def _load_directory(directory: Path, load: Callable[[Path], T]) -> list[T]:
+    """Apply `load` to each visible file, reporting skipped files on stderr."""
+    loaded = [_load_or_skip(path, load) for path in _visible_files(directory)]
+    return [item for item in loaded if item is not None]
+
+
+def _sort_by_doc_id(documents: Iterable[PolicyDocument]) -> list[PolicyDocument]:
+    return sorted(documents, key=lambda document: document.doc_id)
 
 
 def load_documents(directory: Path) -> list[dict[str, Any]]:
@@ -290,7 +304,28 @@ def load_documents(directory: Path) -> list[dict[str, Any]]:
 
 def load_policy_documents(directory: Path) -> list[PolicyDocument]:
     """Load all documents with body and sections, sorted by doc_id; skips as load_documents."""
-    return sorted(_load_directory(directory, load_policy_document), key=lambda doc: doc.doc_id)
+    return _sort_by_doc_id(_load_directory(directory, load_policy_document))
+
+
+async def load_policy_documents_async(
+    directory: Path, max_concurrency: int = MAX_CONCURRENT_FILES
+) -> list[PolicyDocument]:
+    """Same result as load_policy_documents(), reading up to `max_concurrency` files at once.
+
+    Each file is read in a worker thread, because ordinary file reads would block the
+    event loop. gather() keeps file order, so the result does not depend on timing.
+    """
+    if max_concurrency < 1:
+        raise ValueError(f"max_concurrency must be at least 1, got {max_concurrency}")
+    limit = asyncio.Semaphore(max_concurrency)
+
+    async def load(path: Path) -> PolicyDocument | None:
+        async with limit:
+            return await asyncio.to_thread(_load_or_skip, path, load_policy_document)
+
+    paths = await asyncio.to_thread(_visible_files, directory)
+    loaded = await asyncio.gather(*(load(path) for path in paths))
+    return _sort_by_doc_id(document for document in loaded if document is not None)
 
 
 def main() -> None:
