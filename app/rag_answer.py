@@ -2,12 +2,16 @@
 
     question -> retrieve_chunks() -> build_prompt() (prompt v2) -> Claude -> Answer
 
+It abstains (fallback_answer(): standard text, no citations, low confidence) when the best
+retrieval score is below MIN_RETRIEVAL_SCORE, or when Claude reports the answer is not there.
+
 Claude never writes the citations. It returns the chunk_ids it used, each ID is checked
 against the retrieved chunks, and doc_id / section are copied from those chunks.
 Calling, retrying, the fallback answer and usage logging are in app/structured_output.py.
 """
 
 import json
+import logging
 import re
 from collections.abc import Sequence
 from functools import partial
@@ -27,8 +31,18 @@ from app.structured_output import (
     fallback_answer,
     parse_json_object,
     request_validated_answer,
+    safe_log_id,
     validate_answer,
 )
+
+logger = logging.getLogger(__name__)
+
+# Below this best score (1 - cosine distance), abstain without calling Claude. It is the
+# highest 0.05 step that rejects none of the answerable test questions; evidence is in
+# docs/day11_threshold_selection.md. It only stops clearly unrelated questions: scores of
+# answerable and unanswerable questions overlap, so Claude decides the rest. Choose it
+# again (experiments/day11_threshold_selection.py) if the policies or embedding model change.
+MIN_RETRIEVAL_SCORE = 0.20
 
 # Rule 2 must stay the abstain rule: the shared retry message refers to it by number.
 OUTPUT_PROMPT_TEMPLATE = """The user message contains your rules, the policy context and the question. Follow those rules, but return your reply as JSON:
@@ -100,10 +114,16 @@ def parse_draft(raw: str) -> AnswerDraft:
         raise StructuredOutputError(f"Response failed validation: {problems}") from error
 
 
+def reports_not_found(draft: AnswerDraft) -> bool:
+    """True if Claude abstained, or gave the 'not found' text without setting the flag."""
+    not_found = NOT_FOUND_ANSWER.rstrip(".").casefold()
+    return draft.abstained or draft.answer.casefold().startswith(not_found)
+
+
 def answer_from_response(raw: str, chunks: Sequence[SearchResult]) -> Answer:
     """Turn the model's JSON text into a validated Answer with citations from `chunks`."""
     draft = parse_draft(raw)
-    if draft.abstained or draft.answer == NOT_FOUND_ANSWER:
+    if reports_not_found(draft):
         return fallback_answer()  # the standard "not found" Answer, without citations
     citations = build_citations(draft.chunk_ids, chunks)
     return validate_answer(
@@ -116,17 +136,27 @@ def answer_from_response(raw: str, chunks: Sequence[SearchResult]) -> Answer:
     )
 
 
+def is_relevant(chunks: Sequence[SearchResult]) -> bool:
+    """True if the best chunk scores at least MIN_RETRIEVAL_SCORE (False for no chunks)."""
+    return max((chunk.score for chunk in chunks), default=0.0) >= MIN_RETRIEVAL_SCORE
+
+
 def generate_answer(
     question: str, chunks: Sequence[SearchResult], question_id: str | None = None
 ) -> Answer:
     """Ask Claude to answer `question` from `chunks` and return a validated Answer.
 
     An unusable response is retried once, then the abstained fallback is returned.
-    With no chunks it abstains without calling the model. Raises InvalidQueryError,
+    If no chunk is relevant enough it abstains without calling the model. Raises InvalidQueryError,
     PromptTemplateError, or StructuredOutputError if the model call itself fails.
     """
     prompt = build_prompt(question, chunks)
-    if not chunks:
+    if not is_relevant(chunks):
+        logger.info(
+            "Abstained before the model call: best retrieval score below %.2f. question_id=%s",
+            MIN_RETRIEVAL_SCORE,
+            safe_log_id(question_id),
+        )
         return fallback_answer()
     return request_validated_answer(
         prompt, build_output_prompt(), partial(answer_from_response, chunks=chunks), question_id

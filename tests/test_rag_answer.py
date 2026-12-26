@@ -1,6 +1,7 @@
 """Tests for app/rag_answer.py. All model calls are mocked; nothing reaches the network."""
 
 import json
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -11,7 +12,12 @@ import claude_client
 from app import structured_output as so
 from app.models import Answer, Citation
 from app.rag import build_prompt
-from app.rag_answer import answer_with_rag, build_citations, generate_answer
+from app.rag_answer import (
+    MIN_RETRIEVAL_SCORE,
+    answer_with_rag,
+    build_citations,
+    generate_answer,
+)
 from app.retrieval import InvalidQueryError, SearchResult, VectorStoreNotFoundError
 from claude_client import ClaudeClientError, ModelResponse
 
@@ -26,11 +32,13 @@ def block_real_api_calls() -> Iterator[None]:
         yield
 
 
-def chunk(chunk_id: str, section: str, doc_id: str = "POL-FIN-001") -> SearchResult:
+def chunk(
+    chunk_id: str, section: str, doc_id: str = "POL-FIN-001", score: float = 0.5
+) -> SearchResult:
     """A synthetic retrieved chunk."""
     return SearchResult(
         rank=1, chunk_id=chunk_id, text=f"Text of {section}.", doc_id=doc_id,
-        section=section, distance=0.5, score=0.5, metadata={},
+        section=section, distance=1 - score, score=score, metadata={},
     )
 
 
@@ -137,6 +145,8 @@ def test_two_unusable_replies_give_the_abstained_fallback(bad: str) -> None:
         draft(answer=so.NOT_FOUND_ANSWER, chunk_ids=[], confidence="low", abstained=True),
         draft(answer="Not covered.", confidence="high", abstained=True),
         draft(answer=so.NOT_FOUND_ANSWER),
+        draft(answer="I could not find this in the current policies"),
+        draft(answer=f"{so.NOT_FOUND_ANSWER} [POL-FIN-001 3.2]"),
     ],
 )
 def test_abstained_reply_has_standard_text_and_no_citations(reply: str) -> None:
@@ -151,6 +161,36 @@ def test_no_chunks_abstains_without_calling_the_model() -> None:
 
     assert mock.call_count == 0
     assert result.abstained
+
+
+def test_low_scores_abstain_without_calling_the_model(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+    low = MIN_RETRIEVAL_SCORE - 0.001
+
+    result, mock = generate(chunks=[chunk("POL-FIN-001#3.2", "3.2", score=low)])
+
+    assert mock.call_count == 0
+    assert result.model_dump() == {
+        "answer": "I could not find this in the current policies.",
+        "citations": [],
+        "confidence": "low",
+        "abstained": True,
+    }
+    assert Answer.model_validate(result.model_dump()) == result
+    assert f"below {MIN_RETRIEVAL_SCORE:.2f}" in caplog.text
+    assert QUESTION not in caplog.text
+
+
+def test_best_score_at_the_threshold_is_sent_to_the_model() -> None:
+    chunks = [
+        chunk("POL-FIN-001#2.1", "2.1", score=0.01),
+        chunk("POL-FIN-001#3.2", "3.2", score=MIN_RETRIEVAL_SCORE),
+    ]
+
+    result, mock = generate(draft(), chunks=chunks)
+
+    assert mock.call_count == 1
+    assert not result.abstained
 
 
 def test_blank_question_is_rejected() -> None:
