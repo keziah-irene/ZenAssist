@@ -14,6 +14,7 @@ import json
 import logging
 import re
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 from app.models import DOC_ID_PATTERN, Chunk, PolicyDocument, PolicySection, Section
@@ -125,8 +126,13 @@ def parse_policy_sections(directory: Path = DEFAULT_POLICY_DIR) -> list[PolicySe
     skipped by loader.py; documents with bad metadata or no numbered sections are
     skipped here with a warning. One bad document never stops the others.
     """
+    return documents_to_sections(load_policy_documents(directory))
+
+
+def documents_to_sections(documents: Iterable[PolicyDocument]) -> list[PolicySection]:
+    """Flatten loaded documents into PolicySections, skipping bad ones with a warning."""
     sections: list[PolicySection] = []
-    for document in load_policy_documents(directory):
+    for document in documents:
         try:
             sections.extend(document_to_sections(document))
         except ValueError as error:

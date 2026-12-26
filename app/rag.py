@@ -1,0 +1,101 @@
+"""Day 11 RAG pipeline: retrieve policy chunks and build the prompt from them.
+
+    chunks = retrieve_chunks(question)
+    prompt = build_prompt(question, chunks)
+
+All search work (question checks, embedding, ChromaDB query, ranking) is done by
+app/retrieval.py. The answer rules live in prompts/answer_v2.txt, which is used
+unchanged: only its {context} and {question} placeholders are filled in.
+"""
+
+import re
+from collections.abc import Sequence
+from pathlib import Path
+
+from app.ingestion import DEFAULT_EMBEDDING_MODEL, DEFAULT_VECTOR_DB_DIR, Embedder
+from app.retrieval import SearchResult, clean_question, get_embedder, search
+from app.settings import PROJECT_ROOT
+
+# Separate from retrieval.DEFAULT_TOP_K (3), which the Day 10 search review relies on.
+RAG_TOP_K = 4
+PROMPT_PATH = PROJECT_ROOT / "prompts" / "answer_v2.txt"
+PLACEHOLDERS = ("{context}", "{question}")
+PLACEHOLDER_RE = re.compile("|".join(re.escape(name) for name in PLACEHOLDERS))
+# The tags that separate data from rules in the prompt, e.g. </context>.
+DELIMITER_TAG_RE = re.compile(r"<(?=\s*/?\s*(?:context|question)\b)", re.IGNORECASE)
+
+
+class PromptTemplateError(Exception):
+    """The prompt file is missing, unreadable or lacks a placeholder."""
+
+
+def retrieve_chunks(
+    question: str,
+    store_dir: Path = DEFAULT_VECTOR_DB_DIR,
+    embedder: Embedder | None = None,
+) -> list[SearchResult]:
+    """Return the RAG_TOP_K chunks most relevant to `question`, most relevant first.
+
+    Each result has chunk_id, doc_id, section, text and score. Fewer are returned if
+    the store holds fewer chunks. Raises the same errors as app.retrieval.search().
+
+    The default embedder is always DEFAULT_EMBEDDING_MODEL, so a store built with another
+    model is an error: its scores could not be compared with the abstention threshold.
+    """
+    return search(
+        question,
+        top_k=RAG_TOP_K,
+        store_dir=store_dir,
+        embedder=embedder or get_embedder(DEFAULT_EMBEDDING_MODEL),
+    )
+
+
+def escape_delimiters(text: str) -> str:
+    """Escape <context> / <question> tags so text cannot close its own data block."""
+    return DELIMITER_TAG_RE.sub("&lt;", text)
+
+
+def format_chunk(chunk: SearchResult) -> str:
+    """One context entry: chunk ID, then 'doc_id section - text' as in the v2 examples.
+
+    doc_id and section are kept separate because v2 cites sources as [doc_id section].
+    """
+    text = escape_delimiters(chunk.text)
+    return f"[chunk_id: {chunk.chunk_id}]\n{chunk.doc_id} {chunk.section} - {text}"
+
+
+def assemble_context(chunks: Sequence[SearchResult]) -> str:
+    """Join the chunks, in the order given, with a blank line between them."""
+    return "\n\n".join(format_chunk(chunk) for chunk in chunks)
+
+
+def load_prompt_template(path: Path = PROMPT_PATH) -> str:
+    """Read the prompt file and check it has each placeholder exactly once."""
+    try:
+        template = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise PromptTemplateError(
+            f"Could not read prompt file {path} ({type(error).__name__})"
+        ) from error
+    for name in PLACEHOLDERS:
+        if template.count(name) != 1:
+            raise PromptTemplateError(f"Prompt file {path} must contain {name} exactly once")
+    return template
+
+
+def build_prompt(
+    question: str, chunks: Sequence[SearchResult], prompt_path: Path = PROMPT_PATH
+) -> str:
+    """Return the prompt with the chunks and the question filled in.
+
+    Raises InvalidQueryError for an unusable question and PromptTemplateError for a
+    bad prompt file. With no chunks the context is empty, so v2 rule 2 (abstain) applies.
+    """
+    values = {
+        "{context}": assemble_context(chunks),
+        "{question}": escape_delimiters(clean_question(question)),
+    }
+    # One pass, so a literal "{question}" inside a policy is never filled in.
+    return PLACEHOLDER_RE.sub(
+        lambda match: values[match.group()], load_prompt_template(prompt_path)
+    )

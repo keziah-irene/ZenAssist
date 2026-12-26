@@ -8,8 +8,10 @@ import math
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from types import SimpleNamespace
 
 import chromadb
+import numpy as np
 import pytest
 from chromadb.config import Settings as ChromaSettings
 
@@ -18,11 +20,14 @@ sys.path.insert(0, str(PROJECT_ROOT))  # so loader.py and app/ import from any w
 
 from app.ingestion import (
     DEFAULT_COLLECTION_NAME,
+    DEFAULT_EMBEDDING_MODEL,
+    BgeEmbedder,
     EmbeddingError,
     IngestionError,
     Model2VecEmbedder,
     VectorStoreError,
     chunk_metadata,
+    create_embedder,
     embedding_input,
     ingest_chunks,
     ingest_policies,
@@ -217,6 +222,56 @@ def test_model_load_failure_is_clear(monkeypatch: pytest.MonkeyPatch) -> None:
         Model2VecEmbedder("some/model").embed(["text"])
 
 
+class FakeTokenizer:
+    """Encodes a text as its length, padded with a zero."""
+
+    def encode_batch(self, texts: list[str]) -> list[SimpleNamespace]:
+        return [SimpleNamespace(ids=[len(text), 0], attention_mask=[1, 0]) for text in texts]
+
+
+class FakeSession:
+    """Returns the first token ID as the [CLS] vector, and 99 for every other token."""
+
+    def __init__(self) -> None:
+        self.batch_sizes: list[int] = []
+
+    def run(self, _: None, inputs: dict[str, np.ndarray]) -> list[np.ndarray]:
+        ids = inputs["input_ids"]
+        self.batch_sizes.append(len(ids))
+        output = np.full((*ids.shape, 2), 99.0)
+        output[:, 0] = ids[:, :1]
+        return [output]
+
+
+def test_bge_uses_first_token_and_keeps_order_across_batches() -> None:
+    embedder, session = BgeEmbedder(), FakeSession()
+    embedder._loaded = (FakeTokenizer(), session)
+
+    vectors = embedder.embed(["x" * length for length in range(1, 41)])
+
+    assert vectors == [[float(length)] * 2 for length in range(1, 41)]
+    assert session.batch_sizes == [32, 8]
+
+
+def test_bge_load_failure_is_clear(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*args: object, **kwargs: object) -> None:
+        raise OSError("offline")
+
+    monkeypatch.setattr("huggingface_hub.hf_hub_download", fail)
+
+    with pytest.raises(EmbeddingError, match="Could not load embedding model.*offline"):
+        BgeEmbedder().embed(["text"])
+
+
+def test_create_embedder_picks_the_class_by_model_name() -> None:
+    other = create_embedder("some/model")
+
+    assert create_embedder().model_name == DEFAULT_EMBEDDING_MODEL
+    assert isinstance(create_embedder(), BgeEmbedder)
+    assert isinstance(other, Model2VecEmbedder)
+    assert other.model_name == "some/model"
+
+
 # ---------- Storage and input errors ----------
 
 
@@ -249,7 +304,7 @@ def test_duplicate_chunk_ids_are_refused(tmp_path: Path) -> None:
 def test_main_reports_counts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr("app.ingestion.Model2VecEmbedder", FakeEmbedder)
+    monkeypatch.setattr("app.ingestion.create_embedder", FakeEmbedder)
 
     main(["--policy-dir", str(POLICY_DIR), "--db-dir", str(tmp_path / "db")])
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections.abc import Callable
 from typing import Any
 
 from pydantic import ValidationError
@@ -104,7 +105,12 @@ def build_user_message(question: str, context: str) -> str:
 
 def build_retry_message(question: str, context: str, error: str) -> str:
     """Original message plus the failure reason and a JSON-only reminder."""
-    return f"{build_user_message(question, context)}\n\n{RETRY_INSTRUCTION.format(error=error)}"
+    return add_retry_instruction(build_user_message(question, context), error)
+
+
+def add_retry_instruction(user_message: str, error: str) -> str:
+    """Append the failure reason and a JSON-only reminder to a user message."""
+    return f"{user_message}\n\n{RETRY_INSTRUCTION.format(error=error)}"
 
 
 def _reasons(response: ModelResponse) -> str:
@@ -158,15 +164,20 @@ def parse_json_object(raw: str) -> dict[str, Any]:
     return data
 
 
+def describe_validation_error(error: ValidationError) -> str:
+    """List each field and its problem, without the input values."""
+    return "; ".join(
+        f"{'.'.join(str(p) for p in err['loc']) or WHOLE_ANSWER_LABEL}: {err['msg']}"
+        for err in error.errors(include_input=False, include_url=False)
+    )
+
+
 def validate_answer(data: dict[str, Any]) -> Answer:
     """Validate parsed JSON with Answer.model_validate(); errors omit input values."""
     try:
         return Answer.model_validate(data)
     except ValidationError as exc:
-        problems = "; ".join(
-            f"{'.'.join(str(p) for p in err['loc']) or WHOLE_ANSWER_LABEL}: {err['msg']}"
-            for err in exc.errors(include_input=False, include_url=False)
-        )
+        problems = describe_validation_error(exc)
         raise StructuredOutputError(f"Response failed Answer validation: {problems}") from exc
 
 
@@ -194,7 +205,9 @@ def safe_log_id(question_id: str | None) -> str:
     return escaped
 
 
-def _call_model(user_message: str, max_tokens: int, request_id: str) -> ModelResponse:
+def _call_model(
+    user_message: str, system_prompt: str, max_tokens: int, request_id: str
+) -> ModelResponse:
     """Send one request and log its usage; API/network failures become StructuredOutputError.
 
     Every successful call is logged, including the first try of a request that is
@@ -207,7 +220,7 @@ def _call_model(user_message: str, max_tokens: int, request_id: str) -> ModelRes
             user_message,
             temperature=0,
             max_tokens=max_tokens,
-            system_prompt=build_system_prompt(),
+            system_prompt=system_prompt,
             # The system prompt (rules + schema) is identical on every call, so cache it.
             cache_system_prompt=True,
         )
@@ -235,6 +248,31 @@ def get_structured_answer(
 ) -> Answer:
     """Ask the model for a JSON answer and return a validated Answer.
 
+    See request_validated_answer() for retries, fallback and errors.
+    """
+    if not question or not question.strip():
+        raise StructuredOutputError("Question must not be empty.")
+    return request_validated_answer(
+        build_user_message(question, context),
+        build_system_prompt(),
+        parse_and_validate,
+        question_id,
+        max_tokens,
+    )
+
+
+def request_validated_answer(
+    user_message: str,
+    system_prompt: str,
+    parse: Callable[[str], Answer],
+    question_id: str | None = None,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
+) -> Answer:
+    """Call the model and return the Answer that `parse` makes from its text.
+
+    `parse` must raise StructuredOutputError, without raw model output in the message,
+    if the text is unusable.
+
     - Refused, truncated, empty, invalid-JSON or invalid-Answer responses are
       retried exactly once, with the failure reason appended to the prompt.
       A truncated response is retried with double the token limit.
@@ -243,17 +281,14 @@ def get_structured_answer(
       problems, so they are neither retried nor hidden behind the fallback).
     - question_id is used only for logging; the question text is never logged.
     """
-    if not question or not question.strip():
-        raise StructuredOutputError("Question must not be empty.")
-
     qid = safe_log_id(question_id)
-    user_message = build_user_message(question, context)
+    message = user_message
     tokens = max_tokens
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        response = _call_model(user_message, tokens, qid)
+        response = _call_model(message, system_prompt, tokens, qid)
         try:
-            return parse_and_validate(check_response(response))
+            return parse(check_response(response))
         except StructuredOutputError as exc:
             reason = str(exc)
             if attempt < MAX_ATTEMPTS:
@@ -264,7 +299,7 @@ def get_structured_answer(
                     "question_id=%s failure=%s reason=%s",
                     attempt, tokens, qid, type(exc).__name__, reason,
                 )
-                user_message = build_retry_message(question, context, reason)
+                message = add_retry_instruction(user_message, reason)
             else:
                 logger.error(
                     "Structured answer failed after %d attempts; returning fallback. "

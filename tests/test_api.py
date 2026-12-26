@@ -1,7 +1,7 @@
 """API tests for GET /health and POST /ask.
 
-POST /ask runs the real get_structured_answer() and claude_client code; only the
-OpenAI SDK client is replaced with a fake, so no real API request is ever made.
+POST /ask runs the real RAG answer and claude_client code; only retrieval (one fixed chunk)
+and the OpenAI SDK client are replaced with fakes, so no real API request is ever made.
 Provider failures are simulated by making the fake client raise real SDK errors.
 """
 
@@ -22,10 +22,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # import app/ f
 
 import claude_client
 from app import main
-from app.main import PROVIDER_ERROR_MESSAGE, UNAVAILABLE_MESSAGE, app
+from app.ingestion import EmbeddingError
+from app.main import (
+    PROVIDER_ERROR_MESSAGE,
+    SEARCH_UNAVAILABLE_MESSAGE,
+    UNAVAILABLE_MESSAGE,
+    app,
+)
 from app.models import MAX_QUESTION_LENGTH, Answer
+from app.rag import PromptTemplateError, build_prompt
+from app.retrieval import SearchResult, VectorStoreNotFoundError
 from app.structured_output import NOT_FOUND_ANSWER, fallback_answer
 
+pytestmark = pytest.mark.usefixtures("leave_chunk")
 client = TestClient(app)
 
 FAKE_KEY = "sk-test-not-a-real-key-1234"
@@ -34,8 +43,18 @@ PROVIDER_SECRET_TEXT = "PROVIDER-DETAIL-should-not-leak"
 RAW_MODEL_TEXT = "RAW-MODEL-OUTPUT-should-not-leak"
 ABSTAINED = {"answer": NOT_FOUND_ANSWER, "citations": [], "confidence": "low", "abstained": True}
 CITED = {
-    "answer": "You get 18 working days of annual leave per year.",
+    "answer": "You get 18 working days of annual leave per year. [POL-HR-001 1.1]",
     "citations": [{"doc_id": "POL-HR-001", "section": "1.1"}],
+    "confidence": "high",
+    "abstained": False,
+}
+# What the model returns: chunk_ids, from which the API builds the citations.
+MODEL_ABSTAINED = {
+    "answer": NOT_FOUND_ANSWER, "chunk_ids": [], "confidence": "low", "abstained": True
+}
+MODEL_CITED = {
+    "answer": "You get 18 working days of annual leave per year.",
+    "chunk_ids": ["POL-HR-001#1.1"],
     "confidence": "high",
     "abstained": False,
 }
@@ -119,7 +138,7 @@ def test_health_does_not_call_the_model(sdk: Callable[..., MagicMock]) -> None:
 
 
 def test_ask_returns_validated_answer(sdk: Callable[..., MagicMock]) -> None:
-    create = sdk(completion(json.dumps(CITED)))
+    create = sdk(completion(json.dumps(MODEL_CITED)))
 
     response = client.post("/ask", json={"text": QUESTION})
 
@@ -129,18 +148,40 @@ def test_ask_returns_validated_answer(sdk: Callable[..., MagicMock]) -> None:
     assert create.call_count == 1
 
 
-def test_ask_sends_question_with_empty_context(sdk: Callable[..., MagicMock]) -> None:
-    create = sdk(completion(json.dumps(ABSTAINED)))
+def test_ask_sends_question_with_retrieved_context(
+    sdk: Callable[..., MagicMock], leave_chunk: SearchResult
+) -> None:
+    create = sdk(completion(json.dumps(MODEL_ABSTAINED)))
 
     client.post("/ask", json={"text": f"  {QUESTION}  "})
 
-    assert user_message(create) == (
-        f"<context>\n\n</context>\n\n<question>\n{QUESTION}\n</question>"
-    )
+    assert user_message(create) == build_prompt(QUESTION, [leave_chunk])
+    assert leave_chunk.text in user_message(create)
+
+
+@pytest.mark.parametrize("path", ["/ask", "/ask/stream"])
+@pytest.mark.parametrize("error", [VectorStoreNotFoundError, EmbeddingError, PromptTemplateError])
+def test_policy_search_failure_returns_safe_503(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    path: str,
+    error: type[Exception],
+) -> None:
+    def fail(*args: object) -> None:
+        raise error("C:/secret/path")
+
+    monkeypatch.setattr("app.rag_answer.retrieve_chunks", fail)
+
+    response = client.post(path, json={"text": QUESTION})
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": SEARCH_UNAVAILABLE_MESSAGE}
+    assert error.__name__ in caplog.text
+    assert "C:/secret/path" not in caplog.text
 
 
 def test_ask_abstained_answer_returned(sdk: Callable[..., MagicMock]) -> None:
-    sdk(completion(json.dumps(ABSTAINED)))
+    sdk(completion(json.dumps(MODEL_ABSTAINED)))
 
     response = client.post("/ask", json={"text": QUESTION, "asked_by": "Test User"})
 
@@ -162,7 +203,7 @@ def test_ask_invalid_output_twice_returns_fallback_not_raw_text(
 
 
 def test_ask_question_at_max_length_returns_200(sdk: Callable[..., MagicMock]) -> None:
-    sdk(completion(json.dumps(ABSTAINED)))
+    sdk(completion(json.dumps(MODEL_ABSTAINED)))
 
     response = client.post("/ask", json={"text": "a" * MAX_QUESTION_LENGTH})
 
@@ -340,7 +381,7 @@ def parse_events(body: str) -> list[tuple[str, dict[str, Any]]]:
 
 
 def test_stream_sends_chunks_then_full_answer(sdk: Callable[..., MagicMock]) -> None:
-    create = sdk(completion(json.dumps(CITED)))
+    create = sdk(completion(json.dumps(MODEL_CITED)))
 
     response = client.post("/ask/stream", json={"text": QUESTION})
 
@@ -357,7 +398,7 @@ def test_stream_sends_chunks_then_full_answer(sdk: Callable[..., MagicMock]) -> 
 
 
 def test_stream_abstained_answer(sdk: Callable[..., MagicMock]) -> None:
-    sdk(completion(json.dumps(ABSTAINED)))
+    sdk(completion(json.dumps(MODEL_ABSTAINED)))
 
     events = parse_events(client.post("/ask/stream", json={"text": QUESTION}).text)
 
@@ -366,7 +407,7 @@ def test_stream_abstained_answer(sdk: Callable[..., MagicMock]) -> None:
 
 
 def test_stream_matches_ask(sdk: Callable[..., MagicMock]) -> None:
-    sdk(completion(json.dumps(CITED)), completion(json.dumps(CITED)))
+    sdk(completion(json.dumps(MODEL_CITED)), completion(json.dumps(MODEL_CITED)))
 
     plain = client.post("/ask", json={"text": QUESTION}).json()
     streamed = parse_events(client.post("/ask/stream", json={"text": QUESTION}).text)[-1][1]
@@ -450,7 +491,7 @@ def test_sse_event_data_is_one_line() -> None:
 def test_temporary_error_then_success_returns_answer(
     sdk: Callable[..., MagicMock], waits: list[float]
 ) -> None:
-    create = sdk(status_error(openai.RateLimitError, 429), completion(json.dumps(CITED)))
+    create = sdk(status_error(openai.RateLimitError, 429), completion(json.dumps(MODEL_CITED)))
 
     response = client.post("/ask", json={"text": QUESTION})
 
