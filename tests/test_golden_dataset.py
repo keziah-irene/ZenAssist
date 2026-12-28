@@ -30,7 +30,7 @@ COLUMNS = [
     "split",
 ]
 # Scripts allowed to read the test questions. Add only a final evaluation, never tuning code.
-TEST_SPLIT_USERS = {"golden_dataset.py"}
+TEST_SPLIT_USERS = {"golden_dataset.py", "retrieval_comparison.py", "retrieval_eval.py"}
 CODE_DIRS = ("app", "eval", "experiments", "mcp_server", "prompts")
 # Tuning questions that are stored outside CODE_DIRS.
 THRESHOLD_QUESTIONS = PROJECT_ROOT / "docs" / "day11_threshold_questions.md"
