@@ -12,7 +12,9 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
+from app.category_filter import category_values
 from app.ingestion import DEFAULT_EMBEDDING_MODEL, DEFAULT_VECTOR_DB_DIR, Embedder
+from app.query_rewriting import rewrite_query
 from app.retrieval import SearchResult, clean_question, get_embedder, search
 from app.settings import PROJECT_ROOT
 
@@ -33,20 +35,27 @@ def retrieve_chunks(
     question: str,
     store_dir: Path = DEFAULT_VECTOR_DB_DIR,
     embedder: Embedder | None = None,
+    rewrite: bool = False,
+    filter_category: bool = False,
 ) -> list[SearchResult]:
     """Return the RAG_TOP_K chunks most relevant to `question`, most relevant first.
 
     Each result has chunk_id, doc_id, section, text and score. Fewer are returned if
     the store holds fewer chunks. Raises the same errors as app.retrieval.search().
 
+    With `rewrite`, abbreviations and synonyms are expanded before searching. With
+    `filter_category`, only that category is searched if the question's category is obvious.
+
     The default embedder is always DEFAULT_EMBEDDING_MODEL, so a store built with another
     model is an error: its scores could not be compared with the abstention threshold.
     """
+    query = rewrite_query(clean_question(question)) if rewrite else question
     return search(
-        question,
+        query,
         top_k=RAG_TOP_K,
         store_dir=store_dir,
         embedder=embedder or get_embedder(DEFAULT_EMBEDDING_MODEL),
+        categories=category_values(question) if filter_category else None,
     )
 
 

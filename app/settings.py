@@ -1,5 +1,6 @@
 """Application settings loaded from environment variables (and an optional .env file)."""
 
+from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
 
@@ -52,3 +53,36 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Return the settings, loaded once and cached."""
     return Settings()  # type: ignore[call-arg]  # values come from the environment
+
+
+class RetrieverName(StrEnum):
+    """Values of RETRIEVER; what each one does is in app/retriever_switch.py."""
+
+    VECTOR = "vector"
+    HYBRID = "hybrid"
+    RERANK = "rerank"
+    REWRITE = "rewrite"
+    FILTER = "filter"
+
+
+class RetrievalSettings(BaseSettings):
+    """Retrieval configuration.
+
+    Separate from Settings, which needs ANTHROPIC_API_KEY: retrieval uses no API key.
+    """
+
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
+
+    retriever: RetrieverName = RetrieverName.VECTOR
+
+    @field_validator("retriever", mode="before")
+    @classmethod
+    def normalise_retriever(cls, value: object) -> object:
+        """Accept any letter case and surrounding spaces, e.g. ' Hybrid '."""
+        return value.strip().lower() if isinstance(value, str) else value
+
+
+@lru_cache
+def get_retrieval_settings() -> RetrievalSettings:
+    """Return the retrieval settings, loaded once and cached."""
+    return RetrievalSettings()

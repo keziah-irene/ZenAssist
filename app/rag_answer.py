@@ -1,6 +1,6 @@
 """Day 11 RAG pipeline: generate a validated Answer with citations built in code.
 
-    question -> retrieve_chunks() -> build_prompt() (prompt v2) -> Claude -> Answer
+    question -> retrieve_configured() -> build_prompt() (prompt v2) -> Claude -> Answer
 
 It abstains (fallback_answer(): standard text, no citations, low confidence) when the best
 retrieval score is below MIN_RETRIEVAL_SCORE, or when Claude reports the answer is not there.
@@ -22,8 +22,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.ingestion import DEFAULT_VECTOR_DB_DIR, Embedder
 from app.models import Answer, Citation, NonBlankStr
-from app.rag import build_prompt, retrieve_chunks
+from app.rag import build_prompt
 from app.retrieval import SearchResult
+from app.retriever_switch import retrieve_configured
 from app.structured_output import (
     NOT_FOUND_ANSWER,
     StructuredOutputError,
@@ -169,5 +170,6 @@ def answer_with_rag(
     embedder: Embedder | None = None,
     question_id: str | None = None,
 ) -> Answer:
-    """Full pipeline: retrieve the top chunks, then generate a cited Answer from them."""
-    return generate_answer(question, retrieve_chunks(question, store_dir, embedder), question_id)
+    """Full pipeline: retrieve chunks with the configured retriever, then generate an Answer."""
+    chunks = retrieve_configured(question, store_dir, embedder)
+    return generate_answer(question, chunks, question_id)

@@ -1,6 +1,7 @@
 """Shared pytest fixtures."""
 
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,16 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # import app/ from any directory
 
 from app.retrieval import SearchResult
+from app.settings import get_retrieval_settings
+
+
+@pytest.fixture(autouse=True)
+def default_retriever(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Use the default retriever, whatever RETRIEVER is in the environment or .env."""
+    monkeypatch.setenv("RETRIEVER", "vector")
+    get_retrieval_settings.cache_clear()
+    yield
+    get_retrieval_settings.cache_clear()
 
 
 @pytest.fixture(autouse=True)
@@ -31,5 +42,5 @@ def leave_chunk(monkeypatch: pytest.MonkeyPatch) -> SearchResult:
         score=0.7,
         metadata={},
     )
-    monkeypatch.setattr("app.rag_answer.retrieve_chunks", lambda *args: [chunk])
+    monkeypatch.setattr("app.rag_answer.retrieve_configured", lambda *args: [chunk])
     return chunk

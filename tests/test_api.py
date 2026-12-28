@@ -31,6 +31,7 @@ from app.main import (
 )
 from app.models import MAX_QUESTION_LENGTH, Answer
 from app.rag import PromptTemplateError, build_prompt
+from app.reranking import RerankingError
 from app.retrieval import SearchResult, VectorStoreNotFoundError
 from app.structured_output import NOT_FOUND_ANSWER, fallback_answer
 
@@ -160,7 +161,9 @@ def test_ask_sends_question_with_retrieved_context(
 
 
 @pytest.mark.parametrize("path", ["/ask", "/ask/stream"])
-@pytest.mark.parametrize("error", [VectorStoreNotFoundError, EmbeddingError, PromptTemplateError])
+@pytest.mark.parametrize(
+    "error", [VectorStoreNotFoundError, EmbeddingError, PromptTemplateError, RerankingError]
+)
 def test_policy_search_failure_returns_safe_503(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -170,7 +173,7 @@ def test_policy_search_failure_returns_safe_503(
     def fail(*args: object) -> None:
         raise error("C:/secret/path")
 
-    monkeypatch.setattr("app.rag_answer.retrieve_chunks", fail)
+    monkeypatch.setattr("app.rag_answer.retrieve_configured", fail)
 
     response = client.post(path, json={"text": QUESTION})
 
