@@ -71,7 +71,7 @@ def test_rerank_text_adds_title_and_heading() -> None:
 def test_pipeline_reranks_the_top_10_hybrid_results(monkeypatch: pytest.MonkeyPatch) -> None:
     asked: list[int] = []
 
-    def fake_hybrid(*args: Any, top_k: int) -> list[HybridResult]:
+    def fake_hybrid(*args: Any, top_k: int, **options: bool) -> list[HybridResult]:
         asked.append(top_k)
         return [candidate(n) for n in range(1, top_k + 1)]
 

@@ -12,7 +12,7 @@ import sys
 from collections.abc import Sequence
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import chromadb
 from chromadb.config import Settings as ChromaSettings
@@ -33,7 +33,7 @@ from app.models import MAX_QUESTION_LENGTH, MIN_QUESTION_LENGTH
 
 if TYPE_CHECKING:
     from chromadb.api.models.Collection import Collection
-    from chromadb.api.types import QueryResult
+    from chromadb.api.types import QueryResult, Where
 
 DEFAULT_TOP_K = 3
 # Created by ChromaDB in its folder; if it is missing, nothing has been ingested.
@@ -185,8 +185,11 @@ def search(
     store_dir: Path = DEFAULT_VECTOR_DB_DIR,
     embedder: Embedder | None = None,
     collection_name: str = DEFAULT_COLLECTION_NAME,
+    categories: Sequence[str] | None = None,
 ) -> list[SearchResult]:
     """Return the `top_k` chunks most relevant to `question`, most relevant first.
+
+    With `categories`, only chunks whose 'category' metadata is one of them are searched.
 
     Raises InvalidQueryError for an unusable question or top_k, VectorStoreNotFoundError
     if nothing has been ingested, VectorStoreError / EmbeddingError on other failures.
@@ -205,11 +208,16 @@ def search(
     if count == 0:
         return []
 
+    where: Where | None = None
+    if categories:
+        one_of: dict[Literal["$in", "$nin"], list[MetadataValue]] = {"$in": list(categories)}
+        where = {"category": one_of}
     queries: list[Sequence[float]] = [embed_question(text, query_embedder)]
     try:
         raw = collection.query(
             query_embeddings=queries,
             n_results=min(top_k, count),
+            where=where,
             include=["documents", "metadatas", "distances"],
         )
     except Exception as error:

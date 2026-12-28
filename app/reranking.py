@@ -160,14 +160,26 @@ def retrieve_chunks_reranked(
     embedder: Embedder | None = None,
     reranker: Reranker | None = None,
     top_k: int = RAG_TOP_K,
+    rewrite: bool = False,
+    filter_category: bool = False,
 ) -> list[RerankedResult]:
     """Re-rank the top RERANK_CANDIDATES hybrid results and return the best `top_k`.
 
-    Raises the same errors as retrieve_chunks_hybrid(), plus RerankingError.
+    With `rewrite`, the candidates are found with the rewritten query; the re-ranker still
+    reads the original question. With `filter_category`, candidates come only from the
+    question's category if it is obvious. Raises the same errors as
+    retrieve_chunks_hybrid(), plus RerankingError.
     """
     if not 1 <= top_k <= RERANK_CANDIDATES:
         raise InvalidQueryError(f"top_k must be 1 to {RERANK_CANDIDATES}, got {top_k}")
-    candidates = retrieve_chunks_hybrid(question, store_dir, embedder, top_k=RERANK_CANDIDATES)
+    candidates = retrieve_chunks_hybrid(
+        question,
+        store_dir,
+        embedder,
+        top_k=RERANK_CANDIDATES,
+        rewrite=rewrite,
+        filter_category=filter_category,
+    )
     return rerank(clean_question(question), candidates, reranker or get_reranker(), top_k)
 
 

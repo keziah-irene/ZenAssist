@@ -19,6 +19,7 @@ from pathlib import Path
 
 from pydantic import Field
 
+from app.category_filter import category_values
 from app.ingestion import (
     DEFAULT_EMBEDDING_MODEL,
     DEFAULT_VECTOR_DB_DIR,
@@ -26,8 +27,15 @@ from app.ingestion import (
     EmbeddingError,
     VectorStoreError,
 )
+from app.query_rewriting import STOPWORDS, rewrite_query
 from app.rag import RAG_TOP_K
-from app.retrieval import InvalidQueryError, SearchResult, get_embedder, search
+from app.retrieval import (
+    InvalidQueryError,
+    SearchResult,
+    clean_question,
+    get_embedder,
+    search,
+)
 
 RRF_K = 60
 # Usual BM25 defaults: K1 limits the effect of repeated words, B adjusts for text length.
@@ -39,17 +47,6 @@ ALL_CHUNKS = sys.maxsize
 TOKEN_RE = re.compile(r"\d+(?:[.,]\d+)*|[a-z0-9]+")
 # "doctor's" -> "doctor"; otherwise a stray "s" would match every other possessive.
 POSSESSIVE_RE = re.compile(r"['\u2019]s\b")
-# Words that say nothing about the topic but are in most questions.
-STOPWORDS = frozenset(
-    {
-        "a", "an", "and", "any", "are", "as", "at", "be", "been", "but", "by", "can", "do",
-        "does", "for", "from", "had", "has", "have", "how", "i", "if", "in", "into", "is",
-        "it", "its", "me", "must", "my", "of", "on", "or", "our", "should", "so", "than",
-        "that", "the", "their", "them", "then", "there", "they", "this", "to", "up", "was",
-        "we", "were", "what", "when", "where", "which", "who", "will", "with", "would", "you",
-        "your",
-    }
-)
 
 
 class HybridResult(SearchResult):
@@ -141,20 +138,26 @@ def retrieve_chunks_hybrid(
     store_dir: Path = DEFAULT_VECTOR_DB_DIR,
     embedder: Embedder | None = None,
     top_k: int = RAG_TOP_K,
+    rewrite: bool = False,
+    filter_category: bool = False,
 ) -> list[HybridResult]:
     """Return the `top_k` chunks with the best fused rank, best first.
 
-    Takes the same arguments and raises the same errors as app.rag.retrieve_chunks().
+    With `rewrite`, vector search and BM25 both use the rewritten query. With
+    `filter_category`, both search only the question's category if it is obvious. Raises
+    the same errors as app.rag.retrieve_chunks().
     """
     if top_k < 1:
         raise InvalidQueryError(f"top_k must be at least 1, got {top_k}")
+    query = rewrite_query(clean_question(question)) if rewrite else question
     vector_results = search(
-        question,
+        query,
         top_k=ALL_CHUNKS,
         store_dir=store_dir,
         embedder=embedder or get_embedder(DEFAULT_EMBEDDING_MODEL),
+        categories=category_values(question) if filter_category else None,
     )
-    return fuse(question, vector_results, top_k)
+    return fuse(query, vector_results, top_k)
 
 
 def main(argv: list[str] | None = None) -> None:
