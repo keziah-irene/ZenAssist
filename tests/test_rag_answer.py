@@ -209,7 +209,7 @@ def test_model_call_failure_is_raised() -> None:
 def test_answer_with_rag_retrieves_then_generates(tmp_path: Path) -> None:
     response = ModelResponse(draft(), 10, 5, finish_reason="stop")
     with (
-        patch("app.rag_answer.retrieve_chunks", return_value=CHUNKS) as retrieve,
+        patch("app.rag_answer.retrieve_configured", return_value=CHUNKS) as retrieve,
         patch.object(so, "ask_model", return_value=response),
     ):
         result = answer_with_rag(QUESTION, tmp_path)

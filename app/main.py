@@ -4,7 +4,8 @@ import json
 import logging
 import re
 import uuid
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, status
 from fastapi.responses import StreamingResponse
@@ -14,11 +15,21 @@ from app.ingestion import IngestionError
 from app.models import Answer, Question
 from app.rag import PromptTemplateError
 from app.rag_answer import answer_with_rag
+from app.reranking import RerankingError
+from app.settings import get_retrieval_settings
 from app.structured_output import StructuredOutputError
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="ZenAssist")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Read the retriever setting at startup, so a wrong value stops the app at once."""
+    logger.info("retriever=%s", get_retrieval_settings().retriever.value)
+    yield
+
+
+app = FastAPI(title="ZenAssist", lifespan=lifespan)
 
 # Messages shown to the caller. They never include provider text, keys or model output.
 UNAVAILABLE_MESSAGE = "The answer service is busy or took too long to respond. Please try again shortly."
@@ -80,9 +91,9 @@ def answer_question(question: Question) -> Answer:
         return answer_with_rag(question.text, question_id=request_id)
     except StructuredOutputError as exc:
         raise provider_failure(exc, request_id) from None
-    except (IngestionError, PromptTemplateError) as exc:
-        # Vector store, embedding model or prompt file problem. Log the type only: the
-        # message contains server paths.
+    except (IngestionError, PromptTemplateError, RerankingError) as exc:
+        # Vector store, embedding or re-ranking model, or prompt file problem. Log the type
+        # only: the message contains server paths.
         logger.error(
             "policy search failed request_id=%s error=%s", request_id, type(exc).__name__
         )

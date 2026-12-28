@@ -103,7 +103,7 @@ def load_policy_text() -> dict[str, str]:
 def ask(client: TestClient, question: EvalQuestion) -> Outcome:
     """Send one question to /ask, waiting and retrying while the provider is unreachable."""
     retrieved: list[SearchResult] = []
-    real_retrieve = rag_answer.retrieve_chunks
+    real_retrieve = rag_answer.retrieve_configured
 
     def observe(*args: Any) -> list[SearchResult]:
         retrieved[:] = real_retrieve(*args)
@@ -113,7 +113,7 @@ def ask(client: TestClient, question: EvalQuestion) -> Outcome:
     logger = logging.getLogger("app.structured_output")
     logger.addHandler(watcher)
     try:
-        with patch.object(rag_answer, "retrieve_chunks", observe):
+        with patch.object(rag_answer, "retrieve_configured", observe):
             for attempt in range(1, MAX_TRIES + 1):
                 response = client.post("/ask", json={"text": question.question})
                 if response.status_code != UNAVAILABLE or attempt == MAX_TRIES:
