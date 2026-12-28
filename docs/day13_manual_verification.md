@@ -4,7 +4,7 @@
 **Script checked:** `eval/retrieval_eval.py`, which `eval/retrieval_comparison.py` also uses  
 **Result:** manual and automatic numbers agree for all 5 test questions, in both retrieval versions.
 
-**Method:** the top 4 chunks were retrieved without the evaluation script, each chunk was compared with the policy text, and the scores were worked out before the script's scores for these questions were compared. Claude did this check; a person still needs to confirm it.
+**Method:** the top 4 chunks were retrieved without the evaluation script, each chunk was compared with the policy text, and the scores were worked out before the script's scores for these questions were compared. Claude did this check, and a person then confirmed it.
 
 **Questions:** Q21, Q24 and Q26 have one right chunk. Q27 and Q28 are the only test questions with two.
 
@@ -54,5 +54,5 @@ The 5 test questions all have perfect hits, so they cannot show whether the scri
 
 ## Limits
 
-- This checks the calculations. It does not prove that the expected clauses in `eval/golden.csv` are right; those were written by AI and still need a human check.
+- This checks the calculations. It does not prove that the expected clauses in `eval/golden.csv` are right; those for Q15–Q30 were written by AI and have been checked by a person.
 - A question with two right chunks is a hit only if both are found. Counting either one as a hit would give the same result for these 5 questions.
