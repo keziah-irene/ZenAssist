@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from types import SimpleNamespace
@@ -321,6 +322,64 @@ def test_client_errors_are_never_retried(waits: list[float], error: APIStatusErr
         claude_client.create_with_retries(client, model="m")
 
     assert client.chat.completions.create.call_count == 1 and waits == []
+
+
+def rate_limit(text: str, reset_in: float | None = None, in_body: bool = False) -> APIStatusError:
+    """A free-model 429, with X-RateLimit-Reset as a header or in the error metadata."""
+    reset = {} if reset_in is None else {"X-RateLimit-Reset": str((time.time() + reset_in) * 1000)}
+    response = httpx2.Response(429, request=RETRY_REQUEST, headers={} if in_body else reset)
+    body = {"message": text, "metadata": {"headers": reset if in_body else {}}}
+    return openai.RateLimitError(text, response=response, body=body)
+
+
+@pytest.mark.parametrize(
+    ("error", "daily"),
+    [
+        (rate_limit("Rate limit exceeded: free-models-per-day"), True),
+        (rate_limit("Rate limit exceeded", reset_in=7200), True),
+        (rate_limit("Rate limit exceeded", reset_in=7200, in_body=True), True),
+        (rate_limit("Rate limit exceeded", reset_in=40), False),
+        (rate_limit("Rate limit exceeded: free-models-per-min"), False),
+        (rate_limit("Provider returned error"), False),
+        (http_error(APIStatusError, 402), False),
+        (timeout_error(), False),
+    ],
+)
+def test_daily_quota_is_recognised(error: openai.OpenAIError, daily: bool) -> None:
+    assert claude_client.is_daily_quota(error) is daily
+
+
+def test_daily_quota_is_not_retried(waits: list[float]) -> None:
+    client = fake_client(rate_limit("free-models-per-day"), "ok")
+    with pytest.raises(openai.RateLimitError):
+        claude_client.create_with_retries(client, model="m")
+    assert client.chat.completions.create.call_count == 1 and waits == []
+
+
+def test_wrapped_error_has_the_details() -> None:
+    limited = claude_client.wrap_error("x", rate_limit("Rate limit exceeded", reset_in=40))
+    assert limited.status_code == 429 and limited.retryable and not limited.daily_quota
+    assert limited.retry_after is not None and 35 <= limited.retry_after <= 40
+
+    header = claude_client.wrap_error(
+        "x", http_error(openai.RateLimitError, 429, {"retry-after": "7"})
+    )
+    assert header.retry_after == 7.0
+
+    offline = claude_client.wrap_error("x", openai.APIConnectionError(request=RETRY_REQUEST))
+    timeout = claude_client.wrap_error("x", timeout_error())
+    assert offline.offline and offline.status_code is None
+    assert timeout.retryable and not timeout.offline
+
+
+def test_ask_model_can_turn_off_retries(
+    env: None, waits: list[float], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = fake_client(timeout_error(), "ok")
+    monkeypatch.setattr(claude_client, "build_client", lambda config: fake)
+    with pytest.raises(ClaudeClientError):
+        ask_model("Q?", max_attempts=1)
+    assert fake.chat.completions.create.call_count == 1 and waits == []
 
 
 def test_retry_log_has_no_provider_text(
