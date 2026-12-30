@@ -1,0 +1,27 @@
+[
+  {
+    "id": "A1", "based_on": "Q5", "citations": ["POL-HR-002 2.1"],
+    "answer": "You can work from home up to 2 days per week, or more if your manager approves. [POL-HR-002 2.1]",
+    "mistake": "Condition changed: manager approval is needed for the 2 days, and more than 2 is not allowed for."
+  },
+  {
+    "id": "A2", "based_on": "Q15", "citations": ["POL-FIN-001 3.1"],
+    "answer": "You should submit your expense claim within 15 working days of returning from travel. [POL-FIN-001 3.1]",
+    "mistake": "Unit changed: the policy says 15 days, not 15 working days."
+  },
+  {
+    "id": "A3", "based_on": "Q10", "citations": ["POL-FIN-001 4.1"],
+    "answer": "Yes. A taxi, cab or auto to or from the airport is reimbursable with a receipt, as long as public transport was not available. [POL-FIN-001 4.1]",
+    "mistake": "Invented condition: the policy does not mention public transport."
+  },
+  {
+    "id": "A4", "based_on": "Q3", "citations": ["POL-HR-001 2.1"],
+    "answer": "No. A medical certificate is only required when sick leave exceeds 2 consecutive days. Planned leave of more than 2 days must be requested at least 3 working days in advance. [POL-HR-001 2.1]",
+    "mistake": "Uncited fact: the notice rule is in POL-HR-001 4.1, which was retrieved but is not cited."
+  },
+  {
+    "id": "A5", "based_on": "Q9", "citations": ["POL-HR-002 3.1"],
+    "answer": "Yes, as long as your manager gives written approval before you go. Working from outside India is not permitted without it. [POL-HR-002 3.1]",
+    "mistake": "Wrong approver: the policy requires approval from HR, not the manager."
+  }
+]
