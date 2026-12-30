@@ -21,3 +21,4 @@ Short version. The full entries for Days 1–14 are in git: `git show 5e0bf6d:ai
 | 13 | Retrieval metrics, baseline vs improved | Test split: hit@4 1.00 for both; 5 questions worked by hand by AI, checked by me | Test questions too easy to show a difference | Done |
 | 14 | Judged the 30 answers | Run by me with Haiku, then Nemotron: 30/30 faithful; AI read every claim check | Q14 is faithful but wrong (needs the owner lookup tool) | Done; Q14 open |
 | 14 | Rate limits and saved progress for the judge | 842 tests passed; retries and fallback tested with mocks only | A re-run overwrote the results → restored from git; runs now resume by default | Done |
+| 14 | Judge checked against my hand labels | 10 real answers: 10/10 agree. 5 answers with a planted mistake: the judge caught 5/5; my first labels agreed on 2/5 | I missed 3 mistakes (A1, A3, A5) → labels corrected after AI explained them, so the final 15/15 is not fully independent | Done |
