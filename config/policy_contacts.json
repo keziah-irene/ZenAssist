@@ -1,0 +1,10 @@
+{
+  "notes": "Synthetic contacts, keyed by the 'owner' field of the policies in data/policies. Finance Operations comes from eval/golden.csv (Q14); the others follow the same pattern.",
+  "contacts": {
+    "Finance Operations": "finance-ops@zencorp.example",
+    "HR Operations": "hr-ops@zencorp.example",
+    "IT Service Desk": "it-service-desk@zencorp.example",
+    "IT Security": "it-security@zencorp.example",
+    "Information Security": "information-security@zencorp.example"
+  }
+}
