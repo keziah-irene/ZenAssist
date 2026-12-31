@@ -10,15 +10,15 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import ValidationError
 
-from app import intent_classifier
+from app import json_request
 from app.intent_classifier import (
     FALLBACK_RESULT,
-    MAX_ATTEMPTS,
+    PROMPT_PATH,
     Intent,
     IntentResult,
-    build_system_prompt,
     classify_intent,
 )
+from app.json_request import MAX_ATTEMPTS, build_system_prompt
 from app.models import MAX_QUESTION_LENGTH
 from app.rag import PromptTemplateError
 from app.retrieval import InvalidQueryError
@@ -37,7 +37,7 @@ def reply(text: str, finish_reason: str = "stop") -> ModelResponse:
 def model(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """Stands in for ask_model; set its side_effect to script the replies."""
     fake = MagicMock(return_value=reply(VALID))
-    monkeypatch.setattr(intent_classifier, "ask_model", fake)
+    monkeypatch.setattr(json_request, "ask_model", fake)
     return fake
 
 
@@ -55,7 +55,7 @@ def test_each_intent_is_returned_as_structured_output(model: MagicMock, intent: 
 
 
 def test_prompt_defines_every_intent_and_contains_the_schema() -> None:
-    prompt = build_system_prompt()
+    prompt = build_system_prompt(PROMPT_PATH, IntentResult)
     assert all(f"- {intent}:" in prompt for intent in INTENTS)
     schema = prompt.split("<schema>")[1].split("</schema>")[0]
     assert json.loads(schema) == IntentResult.model_json_schema()
@@ -117,11 +117,11 @@ def test_invalid_message_makes_no_model_call(model: MagicMock, message: str) -> 
 
 def test_unusable_prompt_file_is_reported(tmp_path: Path) -> None:
     with pytest.raises(PromptTemplateError, match="Could not read"):
-        build_system_prompt(tmp_path / "missing.txt")
+        build_system_prompt(tmp_path / "missing.txt", IntentResult)
     path = tmp_path / "prompt.txt"
     path.write_text("No placeholder", encoding="utf-8")
     with pytest.raises(PromptTemplateError, match="placeholder"):
-        build_system_prompt(path)
+        build_system_prompt(path, IntentResult)
 
 
 def test_every_call_is_logged_for_cost(model: MagicMock, usage_log_in_tmp: Path) -> None:

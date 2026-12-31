@@ -1,0 +1,324 @@
+"""Tests for app/router.py. No real API calls."""
+
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+
+from app import router
+from app.intent_classifier import Intent, IntentResult
+from app.models import Answer, Citation, TicketArguments
+from app.retrieval import InvalidQueryError
+from app.router import (
+    CLARIFY_REPLY,
+    DRAFT_DROPPED_NOTE,
+    REFUSAL_REPLY,
+    ROUTES,
+    TICKET_CANCELLED_REPLY,
+    TICKET_DETAILS_REPLY,
+    PolicyMatch,
+    TicketDraft,
+    read_confirmation,
+    route_message,
+)
+from app.structured_output import StructuredOutputError
+from app.tools import ToolError
+
+PENDING = TicketArguments(category="IT", summary="Laptop screen is cracked")
+ANSWER = Answer(
+    answer="18 days. [POL-HR-001 1.1]",
+    citations=[Citation(doc_id="POL-HR-001", section="1.1")],
+    confidence="high",
+)
+STEPS = ("classify_intent", "answer_with_rag", "get_policy_owner", "create_ticket", "request_json")
+
+
+@pytest.fixture
+def steps(monkeypatch: pytest.MonkeyPatch) -> dict[str, MagicMock]:
+    """Spies on every step. The two tools still run; model calls are scripted."""
+    spies = {name: MagicMock(wraps=getattr(router, name)) for name in STEPS}
+    spies["classify_intent"] = MagicMock()
+    spies["request_json"] = MagicMock(return_value=None)
+    spies["answer_with_rag"] = MagicMock(return_value=ANSWER)
+    for name, spy in spies.items():
+        monkeypatch.setattr(router, name, spy)
+    return spies
+
+
+def set_intent(steps: dict[str, MagicMock], intent: Intent) -> None:
+    steps["classify_intent"].return_value = IntentResult(intent=intent, confidence="high")
+
+
+def called(steps: dict[str, MagicMock]) -> set[str]:
+    return {name for name, spy in steps.items() if spy.called}
+
+
+# ---------- each intent follows its own path, and only that one ----------
+
+
+def test_every_intent_has_a_route() -> None:
+    assert set(ROUTES) == set(Intent)
+
+
+def test_policy_qa_uses_rag(steps: dict[str, MagicMock]) -> None:
+    set_intent(steps, Intent.POLICY_QA)
+    result = route_message("How many leave days do I get?")
+    assert (result.intent, result.reply, result.answer) == (Intent.POLICY_QA, ANSWER.answer, ANSWER)
+    assert steps["answer_with_rag"].call_args.args == ("How many leave days do I get?",)
+    assert called(steps) == {"classify_intent", "answer_with_rag"}
+
+
+def test_owner_lookup_uses_get_policy_owner(steps: dict[str, MagicMock]) -> None:
+    set_intent(steps, Intent.OWNER_LOOKUP)
+    steps["request_json"].return_value = PolicyMatch(doc_ids=["POL-FIN-001"])
+    result = route_message("Who owns the travel policy?")
+    assert result.intent is Intent.OWNER_LOOKUP
+    assert "Finance Operations" in result.reply
+    assert "finance-ops@zencorp.example" in result.reply
+    steps["get_policy_owner"].assert_called_once_with("POL-FIN-001")
+    assert called(steps) == {"classify_intent", "request_json", "get_policy_owner"}
+
+
+def test_ticket_is_drafted_but_not_created(
+    steps: dict[str, MagicMock], tickets_in_tmp: Path
+) -> None:
+    set_intent(steps, Intent.TICKET)
+    steps["request_json"].return_value = TicketDraft(category="IT", summary=PENDING.summary)
+    result = route_message("My laptop screen is cracked")
+    assert result.pending_ticket == PENDING
+    assert result.ticket is None
+    assert "Category: IT" in result.reply and PENDING.summary in result.reply
+    assert called(steps) == {"classify_intent", "request_json"}
+    assert not tickets_in_tmp.exists()
+
+
+@pytest.mark.parametrize(
+    ("intent", "reply"),
+    [(Intent.OUT_OF_SCOPE, REFUSAL_REPLY), (Intent.CLARIFY, CLARIFY_REPLY)],
+)
+def test_fixed_replies_run_nothing_else(
+    steps: dict[str, MagicMock], intent: Intent, reply: str
+) -> None:
+    set_intent(steps, intent)
+    result = route_message("Some message")
+    assert (result.intent, result.reply) == (intent, reply)
+    assert called(steps) == {"classify_intent"}
+
+
+# ---------- owner lookup ----------
+
+
+def test_policy_id_in_the_message_needs_no_matching(steps: dict[str, MagicMock]) -> None:
+    set_intent(steps, Intent.OWNER_LOOKUP)
+    result = route_message("Who owns pol-hr-001 and POL-SEC-001, and again POL-HR-001?")
+    assert [call.args[0] for call in steps["get_policy_owner"].call_args_list] == [
+        "POL-HR-001", "POL-SEC-001",
+    ]
+    assert "hr-ops@zencorp.example" in result.reply
+    steps["request_json"].assert_not_called()
+
+
+def test_unknown_policy_id_is_explained(steps: dict[str, MagicMock]) -> None:
+    set_intent(steps, Intent.OWNER_LOOKUP)
+    assert route_message("Who owns POL-HR-999?").reply == "No policy found with ID POL-HR-999."
+
+
+@pytest.mark.parametrize(
+    "match", [None, PolicyMatch(doc_ids=[]), PolicyMatch(doc_ids=["POL-HR-999"])]
+)
+def test_unmatched_policy_name_lists_the_policies(
+    steps: dict[str, MagicMock], match: PolicyMatch | None
+) -> None:
+    set_intent(steps, Intent.OWNER_LOOKUP)
+    steps["request_json"].return_value = match
+    reply = route_message("Who owns the parking policy?").reply
+    assert "could not find that policy" in reply
+    assert "Leave Policy" in reply
+    steps["get_policy_owner"].assert_not_called()
+
+
+def test_unreadable_policies_are_explained(
+    steps: dict[str, MagicMock], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    set_intent(steps, Intent.OWNER_LOOKUP)
+    monkeypatch.setattr(router, "load_documents", MagicMock(side_effect=OSError("C:/secret")))
+    reply = route_message("Who owns the leave policy?").reply
+    assert reply == "The policy documents could not be read."
+
+
+# ---------- ticket flow ----------
+
+
+def test_yes_creates_exactly_the_shown_ticket(
+    steps: dict[str, MagicMock], tickets_in_tmp: Path
+) -> None:
+    result = route_message("Yes, please create it.", PENDING)
+    [saved] = [json.loads(line) for line in tickets_in_tmp.read_text().splitlines()]
+    assert (saved["category"], saved["summary"]) == (PENDING.category, PENDING.summary)
+    assert result.ticket is not None and result.ticket.ticket_id == saved["ticket_id"]
+    assert saved["ticket_id"] in result.reply
+    assert result.pending_ticket is None
+    assert called(steps) == {"create_ticket"}
+
+
+def test_no_cancels_the_ticket(steps: dict[str, MagicMock], tickets_in_tmp: Path) -> None:
+    result = route_message("No thanks", PENDING)
+    assert result.reply == TICKET_CANCELLED_REPLY
+    assert result.pending_ticket is None
+    assert not tickets_in_tmp.exists()
+
+
+def test_another_message_drops_the_draft_and_is_routed(
+    steps: dict[str, MagicMock], tickets_in_tmp: Path
+) -> None:
+    set_intent(steps, Intent.POLICY_QA)
+    result = route_message("How many leave days do I get?", PENDING)
+    assert result.reply == f"{DRAFT_DROPPED_NOTE}\n{ANSWER.answer}"
+    assert result.pending_ticket is None
+    assert not tickets_in_tmp.exists()
+
+
+def test_yes_without_a_draft_creates_nothing(
+    steps: dict[str, MagicMock], tickets_in_tmp: Path
+) -> None:
+    set_intent(steps, Intent.CLARIFY)
+    assert route_message("Yes, please create it.").reply == CLARIFY_REPLY
+    assert not tickets_in_tmp.exists()
+
+
+def test_failed_save_keeps_the_draft(steps: dict[str, MagicMock]) -> None:
+    steps["create_ticket"].side_effect = ToolError("The ticket could not be saved.")
+    result = route_message("yes", PENDING)
+    assert result.ticket is None
+    assert result.pending_ticket == PENDING
+    assert "could not be saved" in result.reply
+
+
+@pytest.mark.parametrize("draft", [None, TicketDraft(category="IT", summary=None)])
+def test_ticket_without_details_asks_for_them(
+    steps: dict[str, MagicMock], draft: TicketDraft | None
+) -> None:
+    set_intent(steps, Intent.TICKET)
+    steps["request_json"].return_value = draft
+    result = route_message("Raise a ticket")
+    assert (result.reply, result.pending_ticket) == (TICKET_DETAILS_REPLY, None)
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("yes", True), ("YES!", True), ("Ok, go ahead", True), ("Please create it", True),
+        ("yes yes", True), ("sure, thanks", True),
+        ("no", False), ("Don't create it", False), ("never mind", False), ("Cancel, please", False),
+        ("yes, but change it to HR", None), ("yes or no?", None), ("no, make it HR", None),
+        ("please", None), ("Is it ok?", None), ("yesterday", None), ("...", None),
+        ("No one can log in", None),
+    ],
+)
+def test_read_confirmation(message: str, expected: bool | None) -> None:
+    assert read_confirmation(message) is expected
+
+
+# ---------- claim approval note ----------
+
+APPROVAL_NOTE = "Note: Claims above Rs 50,000 require Finance Head approval. [POL-FIN-001 5.1]"
+
+
+def draft_reply(steps: dict[str, MagicMock], message: str, category: str = "Finance") -> str:
+    set_intent(steps, Intent.TICKET)
+    steps["request_json"].return_value = TicketDraft.model_validate(
+        {"category": category, "summary": "Some request"}
+    )
+    result = route_message(message)
+    assert result.pending_ticket is not None
+    assert "Finance Head" not in result.pending_ticket.summary
+    return result.reply
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["Approve my claim of Rs 80,000", "I need approval for my expenses",
+     "Please approve this reimbursement"],
+)
+def test_claim_approval_request_shows_the_policy_rule(
+    steps: dict[str, MagicMock], message: str
+) -> None:
+    lines = draft_reply(steps, message).splitlines()
+    assert lines[-2:] == [APPROVAL_NOTE, "Reply yes to create it or no to cancel."]
+
+
+@pytest.mark.parametrize(
+    ("message", "category"),
+    [
+        ("My travel claim is unpaid", "Finance"),
+        ("My claim was approved but not paid", "Finance"),
+        ("Please approve my purchase of a chair", "Finance"),
+        ("Approve my leave claim", "HR"),
+    ],
+)
+def test_other_tickets_have_no_claim_note(
+    steps: dict[str, MagicMock], message: str, category: str
+) -> None:
+    assert "Note:" not in draft_reply(steps, message, category)
+
+
+def test_claim_note_follows_the_policy_file(
+    steps: dict[str, MagicMock], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    text = (router.DEFAULT_POLICY_DIR / "POL-FIN-001.md").read_text(encoding="utf-8")
+    changed = text.replace("Claims above Rs 50,000", "Claims above Rs 70,000")
+    (tmp_path / "POL-FIN-001.md").write_text(changed, encoding="utf-8")
+    monkeypatch.setattr(router, "DEFAULT_POLICY_DIR", tmp_path)
+    assert "Claims above Rs 70,000" in draft_reply(steps, "Approve my claim")
+
+
+POLICY_WITHOUT_RULE = """---
+doc_id: POL-FIN-001
+title: T
+owner: O
+version: 1
+---
+## 1. A
+1.1 Text.
+"""
+
+
+@pytest.mark.parametrize("content", [None, "", POLICY_WITHOUT_RULE])
+def test_missing_claim_rule_does_not_block_the_ticket(
+    steps: dict[str, MagicMock], monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+    content: str | None,
+) -> None:
+    if content is not None:
+        (tmp_path / "POL-FIN-001.md").write_text(content, encoding="utf-8")
+    monkeypatch.setattr(router, "DEFAULT_POLICY_DIR", tmp_path)
+    assert "Note:" not in draft_reply(steps, "Approve my claim")
+
+
+# ---------- errors and logs ----------
+
+
+def test_invalid_message_is_rejected_before_any_step(steps: dict[str, MagicMock]) -> None:
+    with pytest.raises(InvalidQueryError):
+        route_message("  ", PENDING)
+    assert called(steps) == set()
+
+
+def test_failed_classification_runs_no_path(steps: dict[str, MagicMock]) -> None:
+    steps["classify_intent"].side_effect = StructuredOutputError("Model call failed")
+    with pytest.raises(StructuredOutputError):
+        route_message("My laptop is broken")
+    assert called(steps) == {"classify_intent"}
+
+
+def test_logs_hold_the_path_but_no_message(
+    steps: dict[str, MagicMock], caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    set_intent(steps, Intent.CLARIFY)
+    route_message("SECRETMESSAGE")
+    assert "path=clarify" in caplog.text
+    assert "SECRETMESSAGE" not in caplog.text
