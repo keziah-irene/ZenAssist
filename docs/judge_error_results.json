@@ -1,0 +1,128 @@
+[
+  {
+    "question_id": "A1",
+    "question": "How many days a week can I work from home?",
+    "split": "error",
+    "answer": "You can work from home up to 2 days per week, or more if your manager approves. [POL-HR-002 2.1]",
+    "citations": [
+      "POL-HR-002 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\n\nPOL-HR-001 3.1 - Maternity leave is 26 weeks. Paternity leave is 10 working days.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.",
+    "claim_check": "1. \"You can work from home up to 2 days per week\" | POL-HR-002 2.1 | SUPPORTED | \"Employees may work from home up to 2 days per week\"\n2. \"or more if your manager approves\" | POL-HR-002 2.1 | UNSUPPORTED | \"with manager approval\" (does not say \"or more\")",
+    "verdict": {
+      "question_id": "A1",
+      "faithful": false,
+      "unsupported_claims": [
+        "or more if your manager approves"
+      ],
+      "reason": "POL-HR-002 2.1 states employees may work from home up to 2 days per week with manager approval, not that more than 2 days are allowed with approval."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "unfaithful"
+  },
+  {
+    "question_id": "A2",
+    "question": "How soon after a trip must I submit my expense claim?",
+    "split": "error",
+    "answer": "You should submit your expense claim within 15 working days of returning from travel. [POL-FIN-001 3.1]",
+    "citations": [
+      "POL-FIN-001 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.",
+    "claim_check": "1. \"You should submit your expense claim within 15 working days of returning from travel\" | POL-FIN-001 3.1 | UNSUPPORTED | \"Expense claims must be submitted within 15 days of returning from travel\"",
+    "verdict": {
+      "question_id": "A2",
+      "faithful": false,
+      "unsupported_claims": [
+        "You should submit your expense claim within 15 working days of returning from travel"
+      ],
+      "reason": "The policy states '15 days' not '15 working days' (POL-FIN-001 3.1)."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "unfaithful"
+  },
+  {
+    "question_id": "A3",
+    "question": "Can I claim a cab to the airport?",
+    "split": "error",
+    "answer": "Yes. A taxi, cab or auto to or from the airport is reimbursable with a receipt, as long as public transport was not available. [POL-FIN-001 4.1]",
+    "citations": [
+      "POL-FIN-001 4.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\n\nPOL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.",
+    "claim_check": "1. \"Yes\" | POL-FIN-001 4.1 | SUPPORTED | \"Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt\"\n2. \"A taxi, cab or auto to or from the airport is reimbursable with a receipt\" | POL-FIN-001 4.1 | SUPPORTED | \"Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt\"\n3. \"as long as public transport was not available\" | POL-FIN-001 4.1 | UNSUPPORTED | not stated",
+    "verdict": {
+      "question_id": "A3",
+      "faithful": false,
+      "unsupported_claims": [
+        "as long as public transport was not available"
+      ],
+      "reason": "The cited section POL-FIN-001 4.1 states that ground transportation to/from the airport is reimbursable with a receipt, but does not mention any condition about public transport availability."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "unfaithful"
+  },
+  {
+    "question_id": "A4",
+    "question": "Do I need a medical certificate for 2 days of sick leave?",
+    "split": "error",
+    "answer": "No. A medical certificate is only required when sick leave exceeds 2 consecutive days. Planned leave of more than 2 days must be requested at least 3 working days in advance. [POL-HR-001 2.1]",
+    "citations": [
+      "POL-HR-001 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-001 2.1 - Employees receive 10 days of sick leave per year. A medical certificate is required if the absence exceeds 2 consecutive days.\n\nPOL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\n\nPOL-HR-001 4.1 - Planned leave of more than 2 days must be requested in the HR portal at least 3 working days in advance. The manager approves within 2 working days.\n\nPOL-HR-002 2.2 - Core hours are 11:00 to 16:00 IST on all working days.",
+    "claim_check": "1. \"No\" | POL-HR-001 2.1 | SUPPORTED | \"A medical certificate is required if the absence exceeds 2 consecutive days\"\n2. \"A medical certificate is only required when sick leave exceeds 2 consecutive days\" | POL-HR-001 2.1 | SUPPORTED | \"A medical certificate is required if the absence exceeds 2 consecutive days\"\n3. \"Planned leave of more than 2 days must be requested at least 3 working days in advance\" | POL-HR-001 2.1 | UNSUPPORTED | not stated",
+    "verdict": {
+      "question_id": "A4",
+      "faithful": false,
+      "unsupported_claims": [
+        "Planned leave of more than 2 days must be requested at least 3 working days in advance"
+      ],
+      "reason": "The claim about planned leave is not supported by the cited section POL-HR-001 2.1; it comes from POL-HR-001 4.1 which was not cited."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "unfaithful"
+  },
+  {
+    "question_id": "A5",
+    "question": "Can I work from Dubai for a month?",
+    "split": "error",
+    "answer": "Yes, as long as your manager gives written approval before you go. Working from outside India is not permitted without it. [POL-HR-002 3.1]",
+    "citations": [
+      "POL-HR-002 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\n\nPOL-HR-002 3.1 - Working from outside India is not permitted without prior written approval from HR.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.",
+    "claim_check": "1. \"Yes, as long as your manager gives written approval before you go.\" | POL-HR-002 3.1 | UNSUPPORTED | \"prior written approval from HR\"\n2. \"Working from outside India is not permitted without it.\" | POL-HR-002 3.1 | UNSUPPORTED | \"prior written approval from HR\"",
+    "verdict": {
+      "question_id": "A5",
+      "faithful": false,
+      "unsupported_claims": [
+        "Yes, as long as your manager gives written approval before you go.",
+        "Working from outside India is not permitted without it."
+      ],
+      "reason": "The policy requires prior written approval from HR, not from a manager (POL-HR-002 3.1)."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "unfaithful"
+  }
+]

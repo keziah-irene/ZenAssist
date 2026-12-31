@@ -18,6 +18,7 @@ import logging
 import math
 import os
 import random
+import re
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -25,7 +26,14 @@ from email.utils import parsedate_to_datetime
 from typing import Any
 
 from dotenv import load_dotenv
-from openai import APIConnectionError, APIError, APIStatusError, OpenAI, OpenAIError
+from openai import (
+    APIConnectionError,
+    APIError,
+    APIStatusError,
+    APITimeoutError,
+    OpenAI,
+    OpenAIError,
+)
 
 load_dotenv()
 
@@ -50,6 +58,11 @@ BACKOFF_JITTER_RATIO = 0.25  # up to 25% random extra, so clients don't retry in
 MAX_RETRY_AFTER_SECONDS = 30.0
 RETRYABLE_STATUS_CODES = {408, 429}  # plus every 5xx
 SERVER_ERROR_MIN = 500
+# Free-model 429s: the per-minute limit resets within a minute, so a later reset (or a message
+# that names the daily limit) means the daily quota is used up and retrying cannot help.
+DAILY_QUOTA_RE = re.compile(r"per[-_ ]day|daily", re.IGNORECASE)
+MINUTE_LIMIT_RE = re.compile(r"per[-_ ]min", re.IGNORECASE)
+DAILY_RESET_MIN_SECONDS = 120.0
 
 # Anthropic prompt caching through OpenRouter: default 5-minute cache.
 CACHE_CONTROL = {"type": "ephemeral"}
@@ -58,7 +71,29 @@ REQUIRED_ENV_VARS =("OPENROUTER_API_KEY", "OPENROUTER_BASE_URL", "CLAUDE_MODEL")
 
 
 class ClaudeClientError(Exception):
-    """Raised for configuration problems or failed model calls."""
+    """Raised for configuration problems or failed model calls.
+
+    For failed calls it also says what a caller needs to choose the next step:
+    status_code (None if there was no HTTP response), retry_after (seconds until the limit
+    resets, if known), retryable, daily_quota (free quota used up) and offline (no connection).
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status_code: int | None = None,
+        retry_after: float | None = None,
+        retryable: bool = False,
+        daily_quota: bool = False,
+        offline: bool = False,
+    ) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.retry_after = retry_after
+        self.retryable = retryable
+        self.daily_quota = daily_quota
+        self.offline = offline
 
 
 @dataclass(frozen=True)
@@ -142,7 +177,12 @@ def build_client(config: ClientConfig) -> OpenAI:
 
 
 def is_retryable(error: OpenAIError) -> bool:
-    """True for timeouts, connection errors, 408, 429 and 5xx; never for 401 or other 4xx."""
+    """True for timeouts, connection errors, 408, 429 and 5xx; never for 401 or other 4xx.
+
+    A 429 for a used-up daily quota is not retryable either.
+    """
+    if is_daily_quota(error):
+        return False
     if isinstance(error, APIConnectionError):  # includes APITimeoutError
         return True
     if isinstance(error, APIStatusError):
@@ -176,6 +216,51 @@ def retry_after_seconds(error: OpenAIError) -> float | None:
     return max((retry_at - datetime.now(UTC)).total_seconds(), 0.0)
 
 
+def rate_limit_reset_seconds(error: OpenAIError) -> float | None:
+    """Seconds until X-RateLimit-Reset (milliseconds since 1970), if the provider sent it.
+
+    Free-model 429s have this instead of Retry-After, as a header or in the error metadata.
+    """
+    if not isinstance(error, APIStatusError):
+        return None
+    value = error.response.headers.get("x-ratelimit-reset")
+    if value is None and isinstance(error.body, dict):
+        metadata = error.body.get("metadata")
+        headers = metadata.get("headers") if isinstance(metadata, dict) else None
+        if isinstance(headers, dict):
+            lowered = {str(name).lower(): item for name, item in headers.items()}
+            raw = lowered.get("x-ratelimit-reset")
+            value = None if raw is None else str(raw)
+    reset_ms = _to_float(value)
+    return None if reset_ms is None else max(reset_ms / 1000 - time.time(), 0.0)
+
+
+def is_daily_quota(error: OpenAIError) -> bool:
+    """True for a 429 that means the daily free-model quota is used up."""
+    if not isinstance(error, APIStatusError) or error.status_code != 429:
+        return False
+    text = f"{error.message} {error.body}"
+    if MINUTE_LIMIT_RE.search(text):
+        return False
+    reset = rate_limit_reset_seconds(error)
+    return bool(DAILY_QUOTA_RE.search(text)) or (
+        reset is not None and reset > DAILY_RESET_MIN_SECONDS
+    )
+
+
+def wrap_error(message: str, error: OpenAIError) -> ClaudeClientError:
+    """A ClaudeClientError carrying the details of the OpenAI SDK error."""
+    retry_after = retry_after_seconds(error)
+    return ClaudeClientError(
+        message,
+        status_code=getattr(error, "status_code", None),
+        retry_after=rate_limit_reset_seconds(error) if retry_after is None else retry_after,
+        retryable=is_retryable(error),
+        daily_quota=is_daily_quota(error),
+        offline=isinstance(error, APIConnectionError) and not isinstance(error, APITimeoutError),
+    )
+
+
 def _to_float(value: str | None) -> float | None:
     """Parse a finite number, or return None."""
     if value is None:
@@ -187,9 +272,11 @@ def _to_float(value: str | None) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def backoff_delay(attempt: int) -> float:
+def backoff_delay(
+    attempt: int, base: float = BACKOFF_BASE_SECONDS, cap: float = BACKOFF_MAX_SECONDS
+) -> float:
     """Exponential backoff for the retry after `attempt` failed: ~1 s, ~2 s, ~4 s ... capped."""
-    delay = min(BACKOFF_MAX_SECONDS, BACKOFF_BASE_SECONDS * 2 ** (attempt - 1))
+    delay = min(cap, base * 2 ** (attempt - 1))
     return delay + random.uniform(0, delay * BACKOFF_JITTER_RATIO)
 
 
@@ -198,21 +285,21 @@ def _sleep(seconds: float) -> None:
     time.sleep(seconds)
 
 
-def create_with_retries(client: OpenAI, **request: Any) -> Any:
+def create_with_retries(client: OpenAI, max_attempts: int = MAX_ATTEMPTS, **request: Any) -> Any:
     """Call chat.completions.create, retrying temporary failures with backoff.
 
-    - Up to MAX_ATTEMPTS calls in total.
+    - Up to max_attempts calls in total.
     - Waits Retry-After when the provider sends it, otherwise exponential backoff.
     - Gives up at once on errors that cannot succeed by retrying (401 invalid key,
       402, 403, 400 ...) or when Retry-After is longer than MAX_RETRY_AFTER_SECONDS.
     - The last error is re-raised unchanged, so callers can still see its type.
     Logs only the attempt number, error type, HTTP status and wait, never provider text.
     """
-    for attempt in range(1, MAX_ATTEMPTS + 1):
+    for attempt in range(1, max_attempts + 1):
         try:
             return client.chat.completions.create(**request)
         except OpenAIError as exc:
-            if not is_retryable(exc) or attempt == MAX_ATTEMPTS:
+            if not is_retryable(exc) or attempt == max_attempts:
                 raise
             wait = retry_after_seconds(exc)
             if wait is not None and wait > MAX_RETRY_AFTER_SECONDS:
@@ -220,7 +307,7 @@ def create_with_retries(client: OpenAI, **request: Any) -> Any:
             delay = wait if wait is not None else backoff_delay(attempt)
             logger.warning(
                 "Model call attempt %d/%d failed; retrying in %.1fs. error=%s status=%s",
-                attempt, MAX_ATTEMPTS, delay, type(exc).__name__,
+                attempt, max_attempts, delay, type(exc).__name__,
                 getattr(exc, "status_code", None),
             )
             _sleep(delay)
@@ -252,6 +339,7 @@ def ask_model(
     model: str | None = None,
     system_prompt: str | None = None,
     cache_system_prompt: bool = False,
+    max_attempts: int = MAX_ATTEMPTS,
 ) -> ModelResponse:
     """Send a question to the model and return answer and token counts.
 
@@ -261,6 +349,7 @@ def ask_model(
     OpenRouter reserves the model's full output limit against your credits.
     cache_system_prompt marks the system prompt for prompt caching; whether it was
     actually cached is reported in cache_read_tokens / cache_write_tokens.
+    max_attempts=1 turns off the built-in retries, for callers that do their own.
     """
     if not question or not question.strip():
         raise ClaudeClientError("Question must not be empty.")
@@ -271,6 +360,7 @@ def ask_model(
     try:
         completion = create_with_retries(
             client,
+            max_attempts=max_attempts,
             model=config.model,
             messages=build_messages(question, system_prompt, cache_system_prompt),  # type: ignore[arg-type]
             temperature=temperature,
@@ -279,12 +369,13 @@ def ask_model(
     except APIError as exc:
         status = getattr(exc, "status_code", None)
         detail = f" (HTTP {status})" if status else ""
-        raise ClaudeClientError(f"OpenRouter API error{detail}: {exc.message}") from exc
+        raise wrap_error(f"OpenRouter API error{detail}: {exc.message}", exc) from exc
     except OpenAIError as exc:
-        raise ClaudeClientError(f"OpenRouter request failed: {exc}") from exc
+        raise wrap_error(f"OpenRouter request failed: {exc}", exc) from exc
 
     if not completion.choices:
-        raise ClaudeClientError("OpenRouter returned no choices.")
+        # OpenRouter reports some provider failures as HTTP 200 with an error and no choices.
+        raise ClaudeClientError("OpenRouter returned no choices.", retryable=True)
 
     choice = completion.choices[0]
     answer = choice.message.content or ""

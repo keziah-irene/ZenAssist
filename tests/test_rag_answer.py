@@ -221,3 +221,17 @@ def test_answer_with_rag_retrieves_then_generates(tmp_path: Path) -> None:
 def test_missing_store_is_reported(tmp_path: Path) -> None:
     with pytest.raises(VectorStoreNotFoundError):
         answer_with_rag(QUESTION, tmp_path / "missing")
+
+
+def test_outcome_is_logged_without_question_or_answer_text(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.INFO, logger="app.rag_answer"):
+        generate(draft())
+        generate(chunks=[chunk("POL-FIN-001#3.2", "3.2", score=0.4)])
+
+    answered, abstained = [record.getMessage() for record in caplog.records]
+    assert "abstained=False confidence=high citations=1 chunks=4 best_score=0.700" in answered
+    assert "best retrieval score 0.400 is below 0.55" in abstained
+    assert QUESTION not in caplog.text
+    assert TEXT not in caplog.text

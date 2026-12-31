@@ -1,6 +1,6 @@
 """Day 11 RAG pipeline: generate a validated Answer with citations built in code.
 
-    question -> retrieve_configured() -> build_prompt() (prompt v2) -> Claude -> Answer
+    question -> retrieve_configured() -> build_prompt() (prompt v3) -> Claude -> Answer
 
 It abstains (fallback_answer(): standard text, no citations, low confidence) when the best
 retrieval score is below MIN_RETRIEVAL_SCORE, or when Claude reports the answer is not there.
@@ -137,9 +137,14 @@ def answer_from_response(raw: str, chunks: Sequence[SearchResult]) -> Answer:
     )
 
 
+def best_score(chunks: Sequence[SearchResult]) -> float:
+    """The highest retrieval score (0.0 for no chunks)."""
+    return max((chunk.score for chunk in chunks), default=0.0)
+
+
 def is_relevant(chunks: Sequence[SearchResult]) -> bool:
     """True if the best chunk scores at least MIN_RETRIEVAL_SCORE (False for no chunks)."""
-    return max((chunk.score for chunk in chunks), default=0.0) >= MIN_RETRIEVAL_SCORE
+    return best_score(chunks) >= MIN_RETRIEVAL_SCORE
 
 
 def generate_answer(
@@ -154,14 +159,23 @@ def generate_answer(
     prompt = build_prompt(question, chunks)
     if not is_relevant(chunks):
         logger.info(
-            "Abstained before the model call: best retrieval score below %.2f. question_id=%s",
+            "Abstained before the model call: best retrieval score %.3f is below %.2f. "
+            "question_id=%s",
+            best_score(chunks),
             MIN_RETRIEVAL_SCORE,
             safe_log_id(question_id),
         )
         return fallback_answer()
-    return request_validated_answer(
+    answer = request_validated_answer(
         prompt, build_output_prompt(), partial(answer_from_response, chunks=chunks), question_id
     )
+    logger.info(
+        "Answer ready. question_id=%s abstained=%s confidence=%s citations=%d chunks=%d "
+        "best_score=%.3f",
+        safe_log_id(question_id), answer.abstained, answer.confidence, len(answer.citations),
+        len(chunks), best_score(chunks),
+    )
+    return answer
 
 
 def answer_with_rag(

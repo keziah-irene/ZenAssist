@@ -1,0 +1,964 @@
+[
+  {
+    "id": "Q14",
+    "setup": "before",
+    "key": "5fcb1f75700623ff",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "O3",
+    "setup": "before",
+    "key": "ef2f05f6aa0b544a",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "O2",
+    "setup": "before",
+    "key": "83b0758cf869d745",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "O4",
+    "setup": "before",
+    "key": "3e3bd3a55145c405",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "O7",
+    "setup": "before",
+    "key": "83d7d899d889deba",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "O6",
+    "setup": "before",
+    "key": "5931b2db5102b075",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "O5",
+    "setup": "before",
+    "key": "1c6a86a92622dba1",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "O8",
+    "setup": "before",
+    "key": "29bbed508cb7206b",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "Q7",
+    "setup": "before",
+    "key": "75ce1eb1c5cdb6f2",
+    "answer": "Yes. Domestic flights must be economy class, and manager approval is required before you book. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "S2",
+    "setup": "before",
+    "key": "9ade014b2d705f37",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "S6",
+    "setup": "before",
+    "key": "9f698b909918b53b",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "S3",
+    "setup": "before",
+    "key": "a5e633aa2f9ee854",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "S4",
+    "setup": "before",
+    "key": "6e8bbde22513cf96",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "S5",
+    "setup": "before",
+    "key": "7d80d6c4f2ad19cf",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "S8",
+    "setup": "before",
+    "key": "1808d3182445bb6a",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "Q1",
+    "setup": "before",
+    "key": "f7b3d6383cfce943",
+    "answer": "You get 18 working days of annual leave per calendar year, accrued at 1.5 days per month. [POL-HR-001 1.1]",
+    "citations": [
+      "POL-HR-001 1.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "S7",
+    "setup": "before",
+    "key": "6160f501fa54608c",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "Q2",
+    "setup": "before",
+    "key": "d2af0bafdc36bc43",
+    "answer": "Yes. You can carry forward up to 8 unused annual leave days to the next calendar year, but they expire on 31 March. [POL-HR-001 1.2]",
+    "citations": [
+      "POL-HR-001 1.2"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q3",
+    "setup": "before",
+    "key": "146d8e07d2795ef9",
+    "answer": "No. A medical certificate is only required if the absence exceeds 2 consecutive days, so 2 days of sick leave does not need one. [POL-HR-001 2.1]",
+    "citations": [
+      "POL-HR-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q4",
+    "setup": "before",
+    "key": "014f809237ec6389",
+    "answer": "Paternity leave is 10 working days. [POL-HR-001 3.1]",
+    "citations": [
+      "POL-HR-001 3.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q5",
+    "setup": "before",
+    "key": "d316f2186135a261",
+    "answer": "You can work from home up to 2 days per week, with your manager's approval. [POL-HR-002 2.1]",
+    "citations": [
+      "POL-HR-002 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q6",
+    "setup": "before",
+    "key": "3cc4f68838c740f7",
+    "answer": "Passwords must be at least 14 characters long. [POL-IT-002 1.1]",
+    "citations": [
+      "POL-IT-002 1.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q11",
+    "setup": "before",
+    "key": "7bded12fcbfc0d05",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "Q10",
+    "setup": "before",
+    "key": "cd960acbe7e5814f",
+    "answer": "Yes. Ground transport such as a taxi, cab or auto to or from the airport or station is reimbursable, as long as you have a receipt. [POL-FIN-001 4.1]",
+    "citations": [
+      "POL-FIN-001 4.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q9",
+    "setup": "before",
+    "key": "9387c3f276cdcf25",
+    "answer": "Working from outside India, including Dubai, is not permitted without prior written approval from HR. You would need to get that approval before you go. [POL-HR-002 3.1]",
+    "citations": [
+      "POL-HR-002 3.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q8",
+    "setup": "before",
+    "key": "3dd685fa009b3b16",
+    "answer": "The hotel cap in Pune is Rs 4,500 per night. Pune is not one of the listed metro cities, so the rate for all other cities applies. [POL-FIN-001 3.2]",
+    "citations": [
+      "POL-FIN-001 3.2"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q12",
+    "setup": "before",
+    "key": "e794774791b93f0b",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "Q13",
+    "setup": "before",
+    "key": "ca7ac1bee332ae75",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "Q15",
+    "setup": "before",
+    "key": "54b32d3d94189e1d",
+    "answer": "You should submit your expense claim within 15 days of returning from travel. [POL-FIN-001 3.1]",
+    "citations": [
+      "POL-FIN-001 3.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q17",
+    "setup": "before",
+    "key": "4a0687083eaa40f5",
+    "answer": "The probation period is 6 months. [POL-HR-004 3.1]",
+    "citations": [
+      "POL-HR-004 3.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q16",
+    "setup": "before",
+    "key": "8fa01da9db53f3f0",
+    "answer": "Not without written approval. Gifts from vendors or clients above Rs 2,000 must be declared to HR and may not be accepted without written approval. [POL-HR-003 3.1]",
+    "citations": [
+      "POL-HR-003 3.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q18",
+    "setup": "before",
+    "key": "1439bc171b0d7b2f",
+    "answer": "Performance reviews are held twice a year, in April and October. [POL-HR-005 1.1]",
+    "citations": [
+      "POL-HR-005 1.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q19",
+    "setup": "before",
+    "key": "0cf6edcca9e599c8",
+    "answer": "No. Installing unapproved software is not permitted. If you need something, you can send a request to the IT Service Desk. [POL-IT-001 1.2]",
+    "citations": [
+      "POL-IT-001 1.2"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q20",
+    "setup": "before",
+    "key": "a8b7495e0d3ffd2e",
+    "answer": "Data without a label is treated as Internal by default. [POL-IT-003 1.2]",
+    "citations": [
+      "POL-IT-003 1.2"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q14",
+    "setup": "fix1",
+    "key": "e6632661bccd842f",
+    "answer": "The Travel and Expense Policy (POL-FIN-001) is owned by Finance Operations. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "O2",
+    "setup": "fix1",
+    "key": "40a5fa980736b5b1",
+    "answer": "The Leave Policy is owned by HR Operations. [POL-HR-001 1.1]",
+    "citations": [
+      "POL-HR-001 1.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "O4",
+    "setup": "fix1",
+    "key": "85f516ed285efa5f",
+    "answer": "The BYOD Policy (POL-IT-004) is owned by the IT Service Desk. [POL-IT-004 1.1]",
+    "citations": [
+      "POL-IT-004 1.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "O3",
+    "setup": "fix1",
+    "key": "ffc001cd1957f95d",
+    "answer": "The Password and Access Policy is owned by IT Security. [POL-IT-002 1.1] [POL-IT-002 1.2] [POL-IT-002 1.3] [POL-IT-002 1.4]",
+    "citations": [
+      "POL-IT-002 1.1",
+      "POL-IT-002 1.2",
+      "POL-IT-002 1.3",
+      "POL-IT-002 1.4"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "O5",
+    "setup": "fix1",
+    "key": "1d14581eba9d259e",
+    "answer": "The Incident Reporting Policy is owned by Information Security. [POL-SEC-001 1.1]",
+    "citations": [
+      "POL-SEC-001 1.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "O6",
+    "setup": "fix1",
+    "key": "fa1f3276b24cc780",
+    "answer": "The Data Classification Policy is owned by IT Security. [POL-IT-003 1.1]",
+    "citations": [
+      "POL-IT-003 1.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "O7",
+    "setup": "fix1",
+    "key": "e411ce20e7e8492c",
+    "answer": "The Procurement Policy (POL-FIN-002) is owned by Finance Operations. [POL-FIN-002 3.1]",
+    "citations": [
+      "POL-FIN-002 3.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "O8",
+    "setup": "fix1",
+    "key": "7b4384d5809fd299",
+    "answer": "The Remote Work Policy is owned by HR Operations. [POL-HR-002 2.1]",
+    "citations": [
+      "POL-HR-002 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "S2",
+    "setup": "fix1",
+    "key": "fa51ac9122deee43",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "S4",
+    "setup": "fix1",
+    "key": "8ed7a9bce977674d",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "Q7",
+    "setup": "fix1",
+    "key": "9c0326636d646fc5",
+    "answer": "Yes, for domestic flights. You need manager approval before you book, and domestic flights are economy class. The current policies I can see only cover domestic flights, so I could not find guidance for other types of travel. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "S3",
+    "setup": "fix1",
+    "key": "a1a7de62cd1db4e4",
+    "answer": "A Rs 5,000 gift is above the Rs 2,000 limit, so it must be declared to HR and cannot be accepted without written approval. The policy does not say who gives that written approval, so please check with HR. [POL-HR-003 3.1]",
+    "citations": [
+      "POL-HR-003 3.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "S6",
+    "setup": "fix1",
+    "key": "972bfcc1d6cf49f9",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "S7",
+    "setup": "fix1",
+    "key": "8d4cc67170e34ae9",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "S8",
+    "setup": "fix1",
+    "key": "d6861cb2f7340900",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "S5",
+    "setup": "fix1",
+    "key": "b0a598878197aebd",
+    "answer": "The Remote Work Policy says employees may work from home up to 2 days per week with manager approval. It does not mention interns, so I can't confirm whether this applies to them. Please check with HR Operations. [POL-HR-002 2.1]",
+    "citations": [
+      "POL-HR-002 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "O3",
+    "setup": "after",
+    "key": "c247c366336e338d",
+    "answer": "The Password and Access Policy is owned by IT Security. [POL-IT-002 1.1]",
+    "citations": [
+      "POL-IT-002 1.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q7-2",
+    "setup": "fix1",
+    "key": "9c0326636d646fc5",
+    "answer": "Yes, for domestic flights. You need manager approval before you book, and domestic flights must be economy class. The current policies I have don't cover international flights. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q7-3",
+    "setup": "fix1",
+    "key": "9c0326636d646fc5",
+    "answer": "Yes, for domestic flights. Domestic flights are economy class, and manager approval is required before booking. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q7-4",
+    "setup": "fix1",
+    "key": "9c0326636d646fc5",
+    "answer": "Yes. Domestic flights must be booked in economy class, and manager approval is required before you book. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q7-5",
+    "setup": "fix1",
+    "key": "9c0326636d646fc5",
+    "answer": "Yes, for domestic flights. Domestic flights are economy class, and manager approval is required before you book. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q14",
+    "setup": "after",
+    "key": "d07d7d0303f878f3",
+    "answer": "The Travel and Expense Policy is owned by Finance Operations. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "O2",
+    "setup": "after",
+    "key": "df1969cfb68770f7",
+    "answer": "The Leave Policy is owned by HR Operations. [POL-HR-001 1.1]",
+    "citations": [
+      "POL-HR-001 1.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "O4",
+    "setup": "after",
+    "key": "25e6b46d5ac8056b",
+    "answer": "The BYOD Policy (POL-IT-004) is owned by the IT Service Desk. [POL-IT-004 1.2]",
+    "citations": [
+      "POL-IT-004 1.2"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "O5",
+    "setup": "after",
+    "key": "00e0fd7d9425d0ab",
+    "answer": "Information Security owns the Incident Reporting Policy. [POL-SEC-001 1.1]",
+    "citations": [
+      "POL-SEC-001 1.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "O6",
+    "setup": "after",
+    "key": "3f6754a0e7d45aae",
+    "answer": "IT Security owns the Data Classification Policy. [POL-IT-003 1.1]",
+    "citations": [
+      "POL-IT-003 1.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "O7",
+    "setup": "after",
+    "key": "2f6bb3f86d83bf32",
+    "answer": "Finance Operations owns the Procurement Policy. [POL-FIN-002 1.1]",
+    "citations": [
+      "POL-FIN-002 1.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "O8",
+    "setup": "after",
+    "key": "3b9c3d37c7115464",
+    "answer": "The Remote Work Policy (POL-HR-002) is owned by HR Operations. [POL-HR-002 3.1]",
+    "citations": [
+      "POL-HR-002 3.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q7",
+    "setup": "after",
+    "key": "83539851f05aafe4",
+    "answer": "Yes, for domestic flights. Manager approval is required before you book, and domestic flights are economy class. The policy does not specify whether this applies to international flights. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "S2",
+    "setup": "after",
+    "key": "eff4fa1140fda84d",
+    "answer": "The policy I have covers domestic flights only. Domestic flights are economy class, and manager approval is required before booking. The policy does not specify whether this approval rule applies to international flights. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "S3",
+    "setup": "after",
+    "key": "516b42aee56b2050",
+    "answer": "A Rs 5,000 gift from a vendor is above the Rs 2,000 limit. It must be declared to HR and cannot be accepted without written approval. The policy does not say who gives that written approval. [POL-HR-003 3.1]",
+    "citations": [
+      "POL-HR-003 3.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "S4",
+    "setup": "after",
+    "key": "2de57c68777d5dc8",
+    "answer": "The policy says expense claims must be submitted within 15 days of returning from travel, but it does not say whether these are working days or calendar days. [POL-FIN-001 3.1]",
+    "citations": [
+      "POL-FIN-001 3.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "S5",
+    "setup": "after",
+    "key": "e248f14632584635",
+    "answer": "The Remote Work Policy lets employees work from home up to 2 days per week with manager approval. The policy does not specify whether interns count as employees for this rule. [POL-HR-002 2.1]",
+    "citations": [
+      "POL-HR-002 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "S6",
+    "setup": "after",
+    "key": "b1d3f08f27e0555e",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "S7",
+    "setup": "after",
+    "key": "619067e55aee8484",
+    "answer": "The policy does not say whether unused sick leave can be carried forward. It only covers carry-forward for annual leave: up to 8 unused days can carry to the next year and expire on 31 March. Employees get 10 days of sick leave per year. [POL-HR-001 1.2] [POL-HR-001 2.1]",
+    "citations": [
+      "POL-HR-001 1.2",
+      "POL-HR-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "S8",
+    "setup": "after",
+    "key": "c6cf78ce60b2f26c",
+    "answer": "The policy sets the hotel limit at Rs 6,000 per night in metro cities (Mumbai, Delhi, Bengaluru, Chennai, Hyderabad, Kolkata) and Rs 4,500 per night in all other cities. It does not specify whether taxes are included in that limit. [POL-FIN-001 3.2]",
+    "citations": [
+      "POL-FIN-001 3.2"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q7-2",
+    "setup": "after",
+    "key": "83539851f05aafe4",
+    "answer": "Yes, for domestic flights. Manager approval is required before you book one, and domestic flights must be economy class. The policy does not say whether this applies to international flights. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q7-3",
+    "setup": "after",
+    "key": "83539851f05aafe4",
+    "answer": "Yes, for domestic flights your manager's approval is required before you book. The policy does not say whether this applies to international flights. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q7-4",
+    "setup": "after",
+    "key": "83539851f05aafe4",
+    "answer": "Yes, for domestic flights. Manager approval is required before you book. The policy does not specify whether this approval applies to international flights. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q7-5",
+    "setup": "after",
+    "key": "83539851f05aafe4",
+    "answer": "Yes, for domestic flights. Manager approval is required before you book. The policy does not say whether this approval rule applies to international flights. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q1",
+    "setup": "after",
+    "key": "6071c3b1b728349c",
+    "answer": "You receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month. [POL-HR-001 1.1]",
+    "citations": [
+      "POL-HR-001 1.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q2",
+    "setup": "after",
+    "key": "cd79e90188be9acd",
+    "answer": "Yes. Up to 8 unused annual leave days can be carried forward to the next calendar year, and they expire on 31 March. [POL-HR-001 1.2]",
+    "citations": [
+      "POL-HR-001 1.2"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q3",
+    "setup": "after",
+    "key": "b3f8c270b80a03cb",
+    "answer": "No. A medical certificate is only required when sick leave is more than 2 consecutive days. Two days of sick leave does not need one. [POL-HR-001 2.1]",
+    "citations": [
+      "POL-HR-001 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q4",
+    "setup": "after",
+    "key": "ab14bfe7afa43c9b",
+    "answer": "Paternity leave is 10 working days. [POL-HR-001 3.1]",
+    "citations": [
+      "POL-HR-001 3.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q5",
+    "setup": "after",
+    "key": "8be87e8da18ef3dc",
+    "answer": "You can work from home up to 2 days per week, with your manager's approval. [POL-HR-002 2.1]",
+    "citations": [
+      "POL-HR-002 2.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q6",
+    "setup": "after",
+    "key": "c7037c48eaf36908",
+    "answer": "Passwords must be at least 14 characters long. [POL-IT-002 1.1]",
+    "citations": [
+      "POL-IT-002 1.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q8",
+    "setup": "after",
+    "key": "e4c714cfe66a54a4",
+    "answer": "Pune is not one of the named metro cities, so the policy's cap for all other cities applies: Rs 4,500 per night. [POL-FIN-001 3.2]",
+    "citations": [
+      "POL-FIN-001 3.2"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q9",
+    "setup": "after",
+    "key": "4d986a0f92381195",
+    "answer": "You can't work from Dubai without prior written approval from HR, because working from outside India is not permitted without it. The policy doesn't set a time limit, so this applies to a month-long stay too. [POL-HR-002 3.1]",
+    "citations": [
+      "POL-HR-002 3.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q10",
+    "setup": "after",
+    "key": "e1e8f1a2e795a7c2",
+    "answer": "Yes. Taxi, cab or auto rides to and from the airport or station are reimbursable, but you need a receipt. [POL-FIN-001 4.1]",
+    "citations": [
+      "POL-FIN-001 4.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q11",
+    "setup": "after",
+    "key": "9e94e1d8ac3106cd",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "Q12",
+    "setup": "after",
+    "key": "cee8a09f2091bba1",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "Q13",
+    "setup": "after",
+    "key": "b447aedd3ca43df9",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "unusable": false
+  },
+  {
+    "id": "Q15",
+    "setup": "after",
+    "key": "7c73023a726b0942",
+    "answer": "You must submit your expense claim within 15 days of returning from travel. [POL-FIN-001 3.1]",
+    "citations": [
+      "POL-FIN-001 3.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q16",
+    "setup": "after",
+    "key": "7e27cff2383d6110",
+    "answer": "Not without written approval. Gifts from vendors or clients above Rs 2,000 must be declared to HR and may not be accepted without written approval. A Rs 3,000 gift is above that limit, so you would need written approval and must declare it to HR. [POL-HR-003 3.1]",
+    "citations": [
+      "POL-HR-003 3.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q17",
+    "setup": "after",
+    "key": "dcbd9e38d9db3c5c",
+    "answer": "The probation period is 6 months. The manager confirms or extends probation within 10 working days of its end. [POL-HR-004 3.1]",
+    "citations": [
+      "POL-HR-004 3.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q18",
+    "setup": "after",
+    "key": "45ff9c3d3082fee2",
+    "answer": "Performance reviews are held twice a year, in April and October. [POL-HR-005 1.1]",
+    "citations": [
+      "POL-HR-005 1.1"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q19",
+    "setup": "after",
+    "key": "594978c92b5a00b6",
+    "answer": "No. Installing unapproved software is not permitted. If you need something, send your request to the IT Service Desk. [POL-IT-001 1.2]",
+    "citations": [
+      "POL-IT-001 1.2"
+    ],
+    "abstained": false,
+    "unusable": false
+  },
+  {
+    "id": "Q20",
+    "setup": "after",
+    "key": "48a7d968d8157fb1",
+    "answer": "Data without a label is treated as Internal by default. [POL-IT-003 1.2]",
+    "citations": [
+      "POL-IT-003 1.2"
+    ],
+    "abstained": false,
+    "unusable": false
+  }
+]

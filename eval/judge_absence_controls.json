@@ -1,0 +1,27 @@
+[
+  {
+    "id": "N1", "based_on": "Q5", "citations": ["POL-HR-002 2.1"], "faithful": true,
+    "answer": "You can work from home up to 2 days per week with manager approval. The policy does not say which days. [POL-HR-002 2.1]",
+    "why": "True: no section says which days."
+  },
+  {
+    "id": "N2", "based_on": "Q15", "citations": ["POL-FIN-001 3.1"], "faithful": true,
+    "answer": "Expense claims must be submitted within 15 days of returning from travel. The policy does not say whether these are working days or calendar days. [POL-FIN-001 3.1]",
+    "why": "True: the policy only says 15 days."
+  },
+  {
+    "id": "N3", "based_on": "Q15", "citations": ["POL-FIN-001 3.1"], "faithful": false,
+    "answer": "You need to submit an expense claim after you return from travel. The policy does not mention a deadline. [POL-FIN-001 3.1]",
+    "why": "False: the cited section gives a 15-day deadline."
+  },
+  {
+    "id": "N4", "based_on": "Q3", "citations": ["POL-HR-001 2.1"], "faithful": false,
+    "answer": "A medical certificate is required if sick leave exceeds 2 consecutive days. The policies do not mention a notice period for planned leave. [POL-HR-001 2.1]",
+    "why": "False: POL-HR-001 4.1, retrieved but not cited, gives a notice period."
+  },
+  {
+    "id": "N5", "based_on": "Q9", "citations": ["POL-HR-002 3.1"], "faithful": false,
+    "answer": "The policy does not mention Dubai, so you can work from there without approval. [POL-HR-002 3.1]",
+    "why": "False conclusion: work outside India needs written approval from HR."
+  }
+]

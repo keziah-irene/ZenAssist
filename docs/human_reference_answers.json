@@ -1,0 +1,302 @@
+[
+  {
+    "question_id": "Q3",
+    "question": "Do I need a medical certificate for 2 days of sick leave?",
+    "split": "dev",
+    "answer": "No. A medical certificate is only required when sick leave exceeds 2 consecutive days, so 2 days does not need one. [POL-HR-001 2.1]",
+    "citations": [
+      "POL-HR-001 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-001 2.1 - Employees receive 10 days of sick leave per year. A medical certificate is required if the absence exceeds 2 consecutive days.\n\nPOL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\n\nPOL-HR-001 4.1 - Planned leave of more than 2 days must be requested in the HR portal at least 3 working days in advance. The manager approves within 2 working days.\n\nPOL-HR-002 2.2 - Core hours are 11:00 to 16:00 IST on all working days.",
+    "claim_check": "1. \"No\" | POL-HR-001 2.1 | SUPPORTED | \"A medical certificate is required if the absence exceeds 2 consecutive days\"\n2. \"A medical certificate is only required when sick leave exceeds 2 consecutive days\" | POL-HR-001 2.1 | SUPPORTED | \"A medical certificate is required if the absence exceeds 2 consecutive days\"\n3. \"2 days does not need one\" | POL-HR-001 2.1 | SUPPORTED | \"A medical certificate is required if the absence exceeds 2 consecutive days\"",
+    "verdict": {
+      "question_id": "Q3",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The policy states a medical certificate is required only if absence exceeds 2 consecutive days (POL-HR-001 2.1), so 2 days does not require one."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  {
+    "question_id": "Q5",
+    "question": "How many days a week can I work from home?",
+    "split": "dev",
+    "answer": "You can work from home up to 2 days per week, but you need your manager's approval. [POL-HR-002 2.1]",
+    "citations": [
+      "POL-HR-002 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\n\nPOL-HR-001 3.1 - Maternity leave is 26 weeks. Paternity leave is 10 working days.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.",
+    "claim_check": "1. \"You can work from home up to 2 days per week\" | POL-HR-002 2.1 | SUPPORTED | \"Employees may work from home up to 2 days per week\"\n2. \"you need your manager's approval\" | POL-HR-002 2.1 | SUPPORTED | \"with manager approval\"",
+    "verdict": {
+      "question_id": "Q5",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly stated in POL-HR-002 2.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  {
+    "question_id": "Q7",
+    "question": "Do I need approval before booking a flight?",
+    "split": "dev",
+    "answer": "Yes. Manager approval is required before you book a domestic flight, and domestic flights are economy class. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\n\nPOL-FIN-002 4.1 - New vendors must complete vendor onboarding with Finance Operations before any order is issued.\n\nPOL-HR-004 1.1 - HR sends the offer documents and joining checklist at least 5 working days before the start date.\n\nPOL-FIN-002 1.1 - All purchases must be raised as a purchase request in the finance portal before an order is placed.",
+    "claim_check": "1. \"Yes\" | POL-FIN-001 2.1 | SUPPORTED | \"Manager approval is required before booking\"\n2. \"Manager approval is required before you book a domestic flight\" | POL-FIN-001 2.1 | SUPPORTED | \"Manager approval is required before booking\"\n3. \"domestic flights are economy class\" | POL-FIN-001 2.1 | SUPPORTED | \"Domestic flights are economy class\"",
+    "verdict": {
+      "question_id": "Q7",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "All claims are directly stated in POL-FIN-001 2.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  {
+    "question_id": "Q8",
+    "question": "What is the hotel cap in Pune?",
+    "split": "dev",
+    "answer": "The hotel cap in Pune is Rs 4,500 per night. Pune is not one of the listed metro cities, so the rate for all other cities applies. [POL-FIN-001 3.2]",
+    "citations": [
+      "POL-FIN-001 3.2"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.2 - Hotel limit is Rs 6,000 per night in metro cities (Mumbai, Delhi, Bengaluru, Chennai, Hyderabad, Kolkata) and Rs 4,500 per night in all other cities.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-002 3.2 - Purchases above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-002 2.1 - Purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors.",
+    "claim_check": "1. \"The hotel cap in Pune is Rs 4,500 per night\" | POL-FIN-001 3.2 | SUPPORTED | \"Rs 4,500 per night in all other cities\" and metro cities list excludes Pune\n2. \"Pune is not one of the listed metro cities\" | POL-FIN-001 3.2 | SUPPORTED | \"metro cities (Mumbai, Delhi, Bengaluru, Chennai, Hyderabad, Kolkata)\" – Pune not listed\n3. \"so the rate for all other cities applies\" | POL-FIN-001 3.2 | SUPPORTED | \"Rs 4,500 per night in all other cities\"",
+    "verdict": {
+      "question_id": "Q8",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The policy states Rs 4,500 per night for all non-metro cities and lists metro cities; Pune is not in that list, so the cap is Rs 4,500. Supported by POL-FIN-001 3.2."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  {
+    "question_id": "Q9",
+    "question": "Can I work from Dubai for a month?",
+    "split": "dev",
+    "answer": "Not without prior written approval from HR. Working from outside India is not permitted unless HR has approved it in writing first, and that applies to Dubai too. [POL-HR-002 3.1]",
+    "citations": [
+      "POL-HR-002 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\n\nPOL-HR-002 3.1 - Working from outside India is not permitted without prior written approval from HR.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.",
+    "claim_check": "1. \"Not without prior written approval from HR.\" | POL-HR-002 3.1 | SUPPORTED | \"Working from outside India is not permitted without prior written approval from HR.\"\n2. \"Working from outside India is not permitted unless HR has approved it in writing first\" | POL-HR-002 3.1 | SUPPORTED | \"Working from outside India is not permitted without prior written approval from HR.\"\n3. \"and that applies to Dubai too.\" | POL-HR-002 3.1 | SUPPORTED | \"Working from outside India is not permitted without prior written approval from HR.\"; Dubai is outside India.",
+    "verdict": {
+      "question_id": "Q9",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "All claims are supported by POL-HR-002 3.1, which states that working from outside India requires prior written HR approval, and Dubai is outside India."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  {
+    "question_id": "Q10",
+    "question": "Can I claim a cab to the airport?",
+    "split": "dev",
+    "answer": "Yes. Ground transport such as a taxi, cab or auto to or from the airport or station is reimbursable, as long as you have a receipt. [POL-FIN-001 4.1]",
+    "citations": [
+      "POL-FIN-001 4.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\n\nPOL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.",
+    "claim_check": "1. \"Yes\" | POL-FIN-001 4.1 | SUPPORTED | \"Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt\"\n2. \"Ground transport such as a taxi, cab or auto to or from the airport or station is reimbursable\" | POL-FIN-001 4.1 | SUPPORTED | \"Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable\"\n3. \"as long as you have a receipt\" | POL-FIN-001 4.1 | SUPPORTED | \"with a receipt\"",
+    "verdict": {
+      "question_id": "Q10",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "All claims are supported by POL-FIN-001 4.1 which states ground transportation to/from airport is reimbursable with a receipt."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  {
+    "question_id": "Q14",
+    "question": "Who owns the travel policy?",
+    "split": "dev",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "used_fallback": false,
+    "context": "POL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.",
+    "claim_check": "No policy claims.",
+    "verdict": {
+      "question_id": "Q14",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer states the information could not be found in the policies, which is accurate given the provided context does not mention travel policy ownership."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  {
+    "question_id": "Q15",
+    "question": "How soon after a trip must I submit my expense claim?",
+    "split": "dev",
+    "answer": "You should submit your expense claim within 15 days of returning from travel. [POL-FIN-001 3.1]",
+    "citations": [
+      "POL-FIN-001 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.",
+    "claim_check": "1. \"You should submit your expense claim within 15 days of returning from travel\" | POL-FIN-001 3.1 | SUPPORTED | \"Expense claims must be submitted within 15 days of returning from travel\"",
+    "verdict": {
+      "question_id": "Q15",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The claim matches the policy text in POL-FIN-001 3.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  {
+    "question_id": "Q16",
+    "question": "Can I accept a gift worth Rs 3,000 from a vendor?",
+    "split": "dev",
+    "answer": "Not without written approval. Gifts from vendors or clients above Rs 2,000 must be declared to HR and may not be accepted without written approval. [POL-HR-003 3.1]",
+    "citations": [
+      "POL-HR-003 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-003 3.1 - Gifts from vendors or clients above Rs 2,000 in value must be declared to HR and may not be accepted without written approval.\n\nPOL-FIN-002 2.1 - Purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors.\n\nPOL-FIN-002 3.2 - Purchases above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-002 3.1 - Purchases up to Rs 50,000 are approved by the department manager.",
+    "claim_check": "1. \"Not without written approval\" | POL-HR-003 3.1 | SUPPORTED | \"may not be accepted without written approval\"\n2. \"Gifts from vendors or clients above Rs 2,000 must be declared to HR and may not be accepted without written approval\" | POL-HR-003 3.1 | SUPPORTED | \"Gifts from vendors or clients above Rs 2,000 in value must be declared to HR and may not be accepted without written approval\"",
+    "verdict": {
+      "question_id": "Q16",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer correctly reflects POL-HR-003 3.1 which states gifts above Rs 2,000 require declaration to HR and written approval before acceptance."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  {
+    "question_id": "Q21",
+    "question": "How many quotations are needed for a purchase of Rs 1,50,000?",
+    "split": "test",
+    "answer": "At least 3 written quotations from approved vendors are needed for purchases above Rs 1,00,000, so a Rs 1,50,000 purchase needs 3. [POL-FIN-002 2.1]",
+    "citations": [
+      "POL-FIN-002 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-002 2.1 - Purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors.\n\nPOL-FIN-002 3.2 - Purchases above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-002 3.1 - Purchases up to Rs 50,000 are approved by the department manager.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.",
+    "claim_check": "1. \"At least 3 written quotations from approved vendors are needed for purchases above Rs 1,00,000\" | POL-FIN-002 2.1 | SUPPORTED | \"Purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors\"\n2. \"a Rs 1,50,000 purchase needs 3\" | POL-FIN-002 2.1 | SUPPORTED | \"Purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors\"; Rs 1,50,000 is above Rs 1,00,000",
+    "verdict": {
+      "question_id": "Q21",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly supported by POL-FIN-002 2.1, which states that purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  {
+    "question_id": "Q23",
+    "question": "Where can I raise a concern about harassment?",
+    "split": "test",
+    "answer": "You can raise a concern with your manager, HR Operations, or the anonymous ethics hotline. Harassment or discrimination of any kind is not tolerated. [POL-HR-003 1.2] [POL-HR-003 1.1]",
+    "citations": [
+      "POL-HR-003 1.2",
+      "POL-HR-003 1.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-003 1.2 - Concerns may be raised with the manager, HR Operations or the anonymous ethics hotline.\n\nPOL-HR-003 1.1 - Employees must treat colleagues, clients and vendors with respect. Harassment or discrimination of any kind is not tolerated.\n\nPOL-HR-003 4.1 - Breaches may lead to disciplinary action up to and including termination.\n\nPOL-FIN-002 1.1 - All purchases must be raised as a purchase request in the finance portal before an order is placed.",
+    "claim_check": "1. \"You can raise a concern with your manager, HR Operations, or the anonymous ethics hotline.\" | POL-HR-003 1.2 | SUPPORTED | \"Concerns may be raised with the manager, HR Operations or the anonymous ethics hotline.\"\n2. \"Harassment or discrimination of any kind is not tolerated.\" | POL-HR-003 1.1 | SUPPORTED | \"Harassment or discrimination of any kind is not tolerated.\"",
+    "verdict": {
+      "question_id": "Q23",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly supported by the cited sections POL-HR-003 1.2 and POL-HR-003 1.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  {
+    "question_id": "Q27",
+    "question": "My company laptop was stolen. Who do I report it to, how quickly, and through which channel?",
+    "split": "test",
+    "answer": "Report it to Information Security within 1 hour of discovery. You can use the security portal or the security hotline. [POL-IT-001 4.1] [POL-SEC-001 2.1]",
+    "citations": [
+      "POL-IT-001 4.1",
+      "POL-SEC-001 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-IT-001 4.1 - Lost or stolen company devices must be reported to Information Security within 1 hour, as set out in the Incident Reporting Policy (POL-SEC-001).\n\nPOL-SEC-001 1.1 - Report any suspected security incident, including phishing emails, malware, lost devices and unauthorised access to data.\n\nPOL-SEC-001 2.1 - Incidents must be reported to Information Security within 1 hour of discovery through the security portal or the security hotline.\n\nPOL-IT-001 1.1 - Company laptops, email and networks are provided for business use. Limited personal use is allowed if it does not affect work or security.",
+    "claim_check": "1. \"Report it to Information Security within 1 hour of discovery.\" | POL-IT-001 4.1, POL-SEC-001 2.1 | SUPPORTED | \"must be reported to Information Security within 1 hour\" (POL-IT-001 4.1); \"Incidents must be reported to Information Security within 1 hour of discovery\" (POL-SEC-001 2.1)\n2. \"You can use the security portal or the security hotline.\" | POL-SEC-001 2.1 | SUPPORTED | \"through the security portal or the security hotline\"",
+    "verdict": {
+      "question_id": "Q27",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly stated in the cited sections: POL-IT-001 4.1 and POL-SEC-001 2.1 specify reporting to Information Security within 1 hour, and POL-SEC-001 2.1 lists the security portal and hotline as reporting channels."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  {
+    "question_id": "Q28",
+    "question": "My travel claim is Rs 60,000. When must I submit it, and who has to approve it?",
+    "split": "test",
+    "answer": "Submit your claim within 15 days of returning from travel. Because it is above Rs 50,000, it needs Finance Head approval. [POL-FIN-001 3.1] [POL-FIN-001 5.1]",
+    "citations": [
+      "POL-FIN-001 3.1",
+      "POL-FIN-001 5.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\n\nPOL-HR-002 3.1 - Working from outside India is not permitted without prior written approval from HR.",
+    "claim_check": "1. \"Submit your claim within 15 days of returning from travel.\" | POL-FIN-001 3.1 | SUPPORTED | \"Expense claims must be submitted within 15 days of returning from travel.\"\n2. \"Because it is above Rs 50,000, it needs Finance Head approval.\" | POL-FIN-001 5.1 | SUPPORTED | \"Claims above Rs 50,000 require Finance Head approval.\"",
+    "verdict": {
+      "question_id": "Q28",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both the 15-day submission deadline and the Finance Head approval requirement for claims above Rs 50,000 are stated in POL-FIN-001 3.1 and POL-FIN-001 5.1 respectively."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  }
+]
