@@ -4,7 +4,7 @@
     owner_lookup  -> find the policy, then get_policy_owner
     ticket        -> draft -> user confirms -> create_ticket
     out_of_scope  -> fixed polite refusal
-    clarify       -> fixed clarifying question
+    clarify       -> fixed clarifying question, also used if the classifier is unsure
 
 Claude never chooses or calls a tool here. A ticket is created only when the caller passes the
 draft from the previous result as `pending_ticket` and the user's reply is a clear yes. That
@@ -53,7 +53,7 @@ POLICY_MATCH_PROMPT = PROJECT_ROOT / "prompts" / "policy_match_v1.txt"
 TICKET_DRAFT_PROMPT = PROJECT_ROOT / "prompts" / "ticket_draft_v1.txt"
 POLICY_ID_RE = re.compile(r"\bPOL-[A-Z]+-[0-9]{3}\b", re.IGNORECASE)
 
-# The rule shown with a ticket that asks for a claim to be approved. Its text is read from the
+# The rule shown when a message asks for a claim to be approved. Its text is read from the
 # policy file, so the reply always matches the current policy.
 CLAIM_APPROVAL_DOC_ID = "POL-FIN-001"
 CLAIM_APPROVAL_SECTION = "5.1"
@@ -172,13 +172,8 @@ def look_up_owner(message: str, request_id: str) -> RouteResult:
     return RouteResult(intent=Intent.OWNER_LOOKUP, reply=reply)
 
 
-def claim_approval_note(message: str, category: str) -> str:
-    """The claim approval rule, if a Finance ticket asks for a claim to be approved, else ''.
-
-    The ticket can still be created without the note, so an unreadable policy is only logged.
-    """
-    if category != "Finance" or not (CLAIM_RE.search(message) and APPROVAL_RE.search(message)):
-        return ""
+def claim_approval_rule() -> str:
+    """The claim approval rule with its citation, or '' if it cannot be read (only logged)."""
     try:
         policy = load_policy_document(DEFAULT_POLICY_DIR / f"{CLAIM_APPROVAL_DOC_ID}.md")
     except (OSError, ValueError) as exc:
@@ -187,9 +182,19 @@ def claim_approval_note(message: str, category: str) -> str:
     for section in policy.sections:
         for clause in section.clauses:
             if clause.number == CLAIM_APPROVAL_SECTION:
-                return f"Note: {clause.text} [{CLAIM_APPROVAL_DOC_ID} {CLAIM_APPROVAL_SECTION}]\n"
+                return f" {clause.text} [{CLAIM_APPROVAL_DOC_ID} {CLAIM_APPROVAL_SECTION}]"
     logger.warning("Claim approval rule was not found in the policy.")
     return ""
+
+
+def ticket_intro(message: str, category: str) -> str:
+    """The text above a ticket draft. If asked to approve a claim, it first says it cannot."""
+    if category == "Finance" and CLAIM_RE.search(message) and APPROVAL_RE.search(message):
+        return (
+            f"I can't approve claims.{claim_approval_rule()}\n"
+            "I can create a ticket to send your request to Finance:"
+        )
+    return "I can create this ticket:"
 
 
 def draft_ticket(message: str, request_id: str) -> RouteResult:
@@ -200,8 +205,8 @@ def draft_ticket(message: str, request_id: str) -> RouteResult:
         return RouteResult(intent=Intent.TICKET, reply=TICKET_DETAILS_REPLY)
     pending = TicketArguments(category=draft.category, summary=draft.summary)
     reply = (
-        f"I can create this ticket:\nCategory: {pending.category}\nSummary: {pending.summary}\n"
-        f"{claim_approval_note(message, pending.category)}"
+        f"{ticket_intro(message, pending.category)}\n"
+        f"Category: {pending.category}\nSummary: {pending.summary}\n"
         "Reply yes to create it or no to cancel."
     )
     return RouteResult(intent=Intent.TICKET, reply=reply, pending_ticket=pending)
@@ -265,7 +270,9 @@ def route_message(message: str, pending_ticket: TicketArguments | None = None) -
                 return create_confirmed_ticket(pending_ticket)
             return RouteResult(intent=Intent.TICKET, reply=TICKET_CANCELLED_REPLY)
 
-    intent = classify_intent(cleaned).intent
+    classified = classify_intent(cleaned)
+    # Ask instead of acting on a guess.
+    intent = Intent.CLARIFY if classified.confidence == "low" else classified.intent
     logger.info("Message routed. request_id=%s path=%s", request_id, intent)
     result = ROUTES[intent](cleaned, request_id)
     if pending_ticket is not None:

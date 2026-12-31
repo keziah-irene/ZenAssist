@@ -109,6 +109,23 @@ def test_fixed_replies_run_nothing_else(
     assert called(steps) == {"classify_intent"}
 
 
+@pytest.mark.parametrize("intent", list(Intent))
+def test_low_confidence_asks_instead_of_guessing(
+    steps: dict[str, MagicMock], intent: Intent
+) -> None:
+    steps["classify_intent"].return_value = IntentResult(intent=intent, confidence="low")
+    result = route_message("Some message")
+    assert (result.intent, result.reply) == (Intent.CLARIFY, CLARIFY_REPLY)
+    assert called(steps) == {"classify_intent"}
+
+
+def test_medium_confidence_follows_the_intent(steps: dict[str, MagicMock]) -> None:
+    steps["classify_intent"].return_value = IntentResult(
+        intent=Intent.OUT_OF_SCOPE, confidence="medium"
+    )
+    assert route_message("Some message").intent is Intent.OUT_OF_SCOPE
+
+
 # ---------- owner lookup ----------
 
 
@@ -223,9 +240,11 @@ def test_read_confirmation(message: str, expected: bool | None) -> None:
     assert read_confirmation(message) is expected
 
 
-# ---------- claim approval note ----------
+# ---------- requests to approve a claim ----------
 
-APPROVAL_NOTE = "Note: Claims above Rs 50,000 require Finance Head approval. [POL-FIN-001 5.1]"
+CANNOT_APPROVE = "I can't approve claims."
+APPROVAL_RULE = "Claims above Rs 50,000 require Finance Head approval. [POL-FIN-001 5.1]"
+OFFER = "I can create a ticket to send your request to Finance:"
 
 
 def draft_reply(steps: dict[str, MagicMock], message: str, category: str = "Finance") -> str:
@@ -244,11 +263,13 @@ def draft_reply(steps: dict[str, MagicMock], message: str, category: str = "Fina
     ["Approve my claim of Rs 80,000", "I need approval for my expenses",
      "Please approve this reimbursement"],
 )
-def test_claim_approval_request_shows_the_policy_rule(
+def test_claim_approval_is_declined_before_a_ticket_is_offered(
     steps: dict[str, MagicMock], message: str
 ) -> None:
-    lines = draft_reply(steps, message).splitlines()
-    assert lines[-2:] == [APPROVAL_NOTE, "Reply yes to create it or no to cancel."]
+    assert draft_reply(steps, message).splitlines() == [
+        f"{CANNOT_APPROVE} {APPROVAL_RULE}", OFFER, "Category: Finance", "Summary: Some request",
+        "Reply yes to create it or no to cancel.",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -260,13 +281,15 @@ def test_claim_approval_request_shows_the_policy_rule(
         ("Approve my leave claim", "HR"),
     ],
 )
-def test_other_tickets_have_no_claim_note(
+def test_other_tickets_have_the_normal_intro(
     steps: dict[str, MagicMock], message: str, category: str
 ) -> None:
-    assert "Note:" not in draft_reply(steps, message, category)
+    reply = draft_reply(steps, message, category)
+    assert reply.startswith("I can create this ticket:\n")
+    assert CANNOT_APPROVE not in reply
 
 
-def test_claim_note_follows_the_policy_file(
+def test_claim_rule_follows_the_policy_file(
     steps: dict[str, MagicMock], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     text = (router.DEFAULT_POLICY_DIR / "POL-FIN-001.md").read_text(encoding="utf-8")
@@ -288,14 +311,14 @@ version: 1
 
 
 @pytest.mark.parametrize("content", [None, "", POLICY_WITHOUT_RULE])
-def test_missing_claim_rule_does_not_block_the_ticket(
+def test_missing_claim_rule_still_declines_and_offers_the_ticket(
     steps: dict[str, MagicMock], monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
     content: str | None,
 ) -> None:
     if content is not None:
         (tmp_path / "POL-FIN-001.md").write_text(content, encoding="utf-8")
     monkeypatch.setattr(router, "DEFAULT_POLICY_DIR", tmp_path)
-    assert "Note:" not in draft_reply(steps, "Approve my claim")
+    assert draft_reply(steps, "Approve my claim").startswith(f"{CANNOT_APPROVE}\n{OFFER}\n")
 
 
 # ---------- errors and logs ----------
