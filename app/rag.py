@@ -4,8 +4,9 @@
     prompt = build_prompt(question, chunks)
 
 All search work (question checks, embedding, ChromaDB query, ranking) is done by
-app/retrieval.py. The answer rules live in prompts/answer_v2.txt, which is used
-unchanged: only its {context} and {question} placeholders are filled in.
+app/retrieval.py. The answer rules live in prompts/answer_v3.txt, which is used
+unchanged: only its {context} and {question} placeholders are filled in. v3 is v2 plus rule 7
+(do not narrow or widen a rule); the evidence is in docs/fix_comparison.md.
 """
 
 import re
@@ -20,7 +21,7 @@ from app.settings import PROJECT_ROOT
 
 # Separate from retrieval.DEFAULT_TOP_K (3), which the Day 10 search review relies on.
 RAG_TOP_K = 4
-PROMPT_PATH = PROJECT_ROOT / "prompts" / "answer_v2.txt"
+PROMPT_PATH = PROJECT_ROOT / "prompts" / "answer_v3.txt"
 PLACEHOLDERS = ("{context}", "{question}")
 PLACEHOLDER_RE = re.compile("|".join(re.escape(name) for name in PLACEHOLDERS))
 # The tags that separate data from rules in the prompt, e.g. </context>.
@@ -64,13 +65,25 @@ def escape_delimiters(text: str) -> str:
     return DELIMITER_TAG_RE.sub("&lt;", text)
 
 
-def format_chunk(chunk: SearchResult) -> str:
-    """One context entry: chunk ID, then 'doc_id section - text' as in the v2 examples.
+def format_source(chunk: SearchResult) -> str:
+    """'doc_id section - text', then the policy's title and owner if they are stored.
 
-    doc_id and section are kept separate because v2 cites sources as [doc_id section].
+    The owner is only in the policy's front matter, not in any section, so without this line
+    the model cannot answer who owns a policy.
     """
-    text = escape_delimiters(chunk.text)
-    return f"[chunk_id: {chunk.chunk_id}]\n{chunk.doc_id} {chunk.section} - {text}"
+    entry = f"{chunk.doc_id} {chunk.section} - {chunk.text}"
+    owner = chunk.metadata.get("owner")
+    if not owner:
+        return entry
+    return f"{entry}\nPolicy: {chunk.metadata.get('title') or chunk.doc_id}. Owner: {owner}."
+
+
+def format_chunk(chunk: SearchResult) -> str:
+    """One context entry: chunk ID, then the source as in the prompt's examples.
+
+    doc_id and section are kept separate because the prompt cites them as [doc_id section].
+    """
+    return f"[chunk_id: {chunk.chunk_id}]\n{escape_delimiters(format_source(chunk))}"
 
 
 def assemble_context(chunks: Sequence[SearchResult]) -> str:
@@ -98,7 +111,7 @@ def build_prompt(
     """Return the prompt with the chunks and the question filled in.
 
     Raises InvalidQueryError for an unusable question and PromptTemplateError for a
-    bad prompt file. With no chunks the context is empty, so v2 rule 2 (abstain) applies.
+    bad prompt file. With no chunks the context is empty, so rule 2 (abstain) applies.
     """
     values = {
         "{context}": assemble_context(chunks),

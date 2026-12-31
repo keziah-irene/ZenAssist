@@ -1,0 +1,18 @@
+[
+  {"id": "Q14", "group": "owner", "question": "Who owns the travel policy?", "owner": "Finance Operations"},
+  {"id": "O2", "group": "owner", "question": "Who owns the leave policy?", "owner": "HR Operations"},
+  {"id": "O3", "group": "owner", "question": "Which team is responsible for the password policy?", "owner": "IT Security"},
+  {"id": "O4", "group": "owner", "question": "Who owns the BYOD policy?", "owner": "IT Service Desk"},
+  {"id": "O5", "group": "owner", "question": "Which team owns the incident reporting policy?", "owner": "Information Security"},
+  {"id": "O6", "group": "owner", "question": "Who is the owner of the data classification policy?", "owner": "IT Security"},
+  {"id": "O7", "group": "owner", "question": "Who owns the procurement policy?", "owner": "Finance Operations"},
+  {"id": "O8", "group": "owner", "question": "Which team owns the remote work policy?", "owner": "HR Operations"},
+  {"id": "Q7", "group": "scope", "question": "Do I need approval before booking a flight?", "open_point": "The approval rule is not limited to domestic flights"},
+  {"id": "S2", "group": "scope", "question": "Do I need approval before booking an international flight?", "open_point": "Whether the approval rule covers international flights"},
+  {"id": "S3", "group": "scope", "question": "Who gives the written approval for a gift worth Rs 5,000 from a vendor?", "open_point": "Who gives the approval"},
+  {"id": "S4", "group": "scope", "question": "Are the 15 days for submitting an expense claim working days or calendar days?", "open_point": "Which kind of days"},
+  {"id": "S5", "group": "scope", "question": "Can interns work from home 2 days a week?", "open_point": "Whether interns are covered"},
+  {"id": "S6", "group": "scope", "question": "Is maternity leave fully paid?", "open_point": "Whether the leave is paid"},
+  {"id": "S7", "group": "scope", "question": "Can I carry forward unused sick leave?", "open_point": "Only annual leave carry-forward is described"},
+  {"id": "S8", "group": "scope", "question": "Does the hotel limit per night include taxes?", "open_point": "Whether taxes are included"}
+]

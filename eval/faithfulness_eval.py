@@ -47,6 +47,7 @@ from golden_dataset import GoldenQuestion, load_dev_questions, load_test_questio
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, computed_field
 
 from app.cost_logger import log_model_call
+from app.rag import format_source
 from app.rag_answer import generate_answer
 from app.retrieval import SearchResult
 from app.retriever_switch import retrieve_configured
@@ -67,7 +68,7 @@ BACKUP_FOLDER = "faithfulness_backups"  # next to the results
 JUDGE_MODEL_ENV = "CAPABLE_MODEL"
 FALLBACK_MODEL_ENV = "JUDGE_FALLBACK_MODEL"
 JUDGE_SYSTEM_PROMPT = "You are a strict faithfulness judge. Follow the user's rules exactly."
-JUDGE_MAX_TOKENS = 1500
+JUDGE_MAX_TOKENS = 4000  # reasoning judges spend part of this before replying
 JUDGE_ATTEMPTS = 2  # replies per question and model: first try + one retry if unusable
 API_ATTEMPTS = 3  # requests per reply, when the failure is temporary
 API_BACKOFF_SECONDS = 5.0  # waits about 5 s, then 10 s
@@ -175,8 +176,8 @@ class FallbackWatcher(logging.Handler):
 
 
 def format_context(chunks: Sequence[SearchResult]) -> str:
-    """The retrieved sections, each labelled 'doc_id section - ' as the judge prompt expects."""
-    return "\n\n".join(f"{c.doc_id} {c.section} - {c.text}" for c in chunks)
+    """The retrieved sections as ZenAssist saw them, labelled as the judge prompt expects."""
+    return "\n\n".join(format_source(chunk) for chunk in chunks)
 
 
 def build_judge_prompt(record: Record, template: str) -> str:

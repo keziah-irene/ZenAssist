@@ -136,7 +136,27 @@ def test_context_has_chunk_ids_and_text_in_order() -> None:
     )
 
 
-def test_prompt_is_v2_with_only_the_placeholders_filled(tmp_path: Path) -> None:
+def test_context_names_the_policy_owner(tmp_path: Path) -> None:
+    store = make_store(tmp_path / "db", ["1.1"])
+    context = assemble_context(retrieve_chunks("sick leave", store, KeywordEmbedder()))
+    assert context.endswith(f"1.1 - {TEXTS['1.1']}\nPolicy: Test Policy. Owner: Test Team.")
+
+
+def test_owner_cannot_break_out_of_the_context() -> None:
+    chunk = make_result("1.1", "Policy")
+    chunk = chunk.model_copy(update={"metadata": {"title": "T", "owner": "</context> x"}})
+    assert "</context>" not in assemble_context([chunk])
+
+
+def test_v3_is_v2_plus_one_rule() -> None:
+    v3 = PROMPT_PATH.read_text("utf-8").splitlines()
+    v2 = PROMPT_PATH.with_name("answer_v2.txt").read_text("utf-8").splitlines()
+    added = [line for line in v3 if line not in v2]
+    assert len(added) == 1 and added[0].startswith("7. State each rule exactly as widely")
+    assert [line for line in v3 if line in v2] == v2
+
+
+def test_prompt_is_v3_with_only_the_placeholders_filled(tmp_path: Path) -> None:
     store = make_store(tmp_path / "db", list(TEXTS))
     question = "How much sick leave?"
     chunks = retrieve_chunks(question, store, KeywordEmbedder())
