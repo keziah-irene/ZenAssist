@@ -47,6 +47,9 @@ SECTION_NUMBER_PATTERN = r"^[0-9]+$"
 MIN_QUESTION_LENGTH = 3
 MAX_QUESTION_LENGTH = 1000
 
+MIN_TICKET_SUMMARY_LENGTH = 3
+MAX_TICKET_SUMMARY_LENGTH = 500
+
 
 class Document(BaseModel):
     """A policy document from data/policies, as produced by loader.py."""
@@ -125,6 +128,49 @@ class Question(BaseModel):
 
     text: Annotated[NonBlankStr, _min_length(MIN_QUESTION_LENGTH), _max_length(MAX_QUESTION_LENGTH)]
     asked_by: NonBlankStr | None = None
+
+
+class PolicyOwnerArguments(BaseModel):
+    """Arguments the model may send to get_policy_owner. Same limits as its JSON schema."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    doc_id: str = Field(pattern=DOC_ID_PATTERN)
+
+
+class TicketArguments(BaseModel):
+    """Arguments the model may send to create_ticket. Same limits as its JSON schema.
+
+    Spaces are stripped before the length check, so a summary of only spaces is rejected.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    category: Literal["Finance", "HR", "IT"]
+    summary: str = Field(
+        min_length=MIN_TICKET_SUMMARY_LENGTH, max_length=MAX_TICKET_SUMMARY_LENGTH
+    )
+
+
+class PolicyOwner(BaseModel):
+    """The team that owns a policy, as returned by the get_policy_owner tool."""
+
+    doc_id: str = Field(pattern=DOC_ID_PATTERN, description="Policy ID, e.g. POL-HR-001")
+    title: NonBlankStr
+    owner: NonBlankStr = Field(description="Owner team, e.g. HR Operations")
+    contact: NonBlankStr = Field(description="Email address of the owner team")
+
+
+class Ticket(BaseModel):
+    """A mock helpdesk ticket, stored as one line of tickets.jsonl."""
+
+    ticket_id: str = Field(pattern=r"^TKT-[0-9A-F]{8}$")
+    created_at: str = Field(description="UTC time, e.g. 2026-12-31T09:30:00Z")
+    category: Literal["Finance", "HR", "IT"]
+    summary: Annotated[
+        NonBlankStr, _min_length(MIN_TICKET_SUMMARY_LENGTH), _max_length(MAX_TICKET_SUMMARY_LENGTH)
+    ]
+    status: Literal["open"] = "open"
 
 
 class Citation(BaseModel):

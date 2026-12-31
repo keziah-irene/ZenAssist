@@ -29,6 +29,14 @@ def usage_log_in_tmp(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     return path
 
 
+@pytest.fixture(autouse=True)
+def tickets_in_tmp(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """Send mock tickets to a temporary file so tests never write to the real tickets.jsonl."""
+    path = tmp_path / "tickets" / "tickets.jsonl"
+    monkeypatch.setenv("TICKETS_FILE", str(path))
+    return path
+
+
 @pytest.fixture
 def leave_chunk(monkeypatch: pytest.MonkeyPatch) -> SearchResult:
     """Make retrieval return one annual leave chunk, so API tests need no vector store."""
