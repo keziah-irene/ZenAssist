@@ -21,6 +21,8 @@ from app.tool_loop import (
     NO_CONTEXT,
     TOOL_ARGUMENTS,
     TOOL_FUNCTIONS,
+    UNEXPECTED_ERROR,
+    UNRELIABLE_ANSWER,
     ToolLoopError,
     run_tool_loop,
 )
@@ -273,6 +275,90 @@ def test_loop_stops_if_claude_never_answers(claude: Callable[..., Any]) -> None:
         run_tool_loop("Who owns it?")
     assert len(requests) == MAX_TOOL_ROUNDS + 1
     assert len(caught.value.tool_runs) == MAX_TOOL_ROUNDS
+
+
+# ---------- tool errors and invented results ----------
+
+
+@pytest.mark.parametrize("call", [OWNER_CALL, TICKET_CALL])
+def test_unexpected_exception_is_returned_to_claude(
+    claude: Callable[..., Any],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    call: tuple[str, str],
+) -> None:
+    broken = MagicMock(side_effect=RuntimeError("secret path C:/private"))
+    monkeypatch.setattr(tool_loop, "TOOL_FUNCTIONS", {call[0]: broken})
+    requests = claude(completion(calls=(call,)), completion("Sorry, the tool failed."))
+    result = run_tool_loop("Please help")
+    assert json.loads(requests[1]["messages"][-1]["content"]) == {"error": UNEXPECTED_ERROR}
+    assert result.answer == "Sorry, the tool failed."
+    assert result.tool_runs[0].failed
+    assert "secret" not in caplog.text
+
+
+def test_failed_save_is_returned_to_claude(
+    claude: Callable[..., Any], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("TICKETS_FILE", str(tmp_path))  # a folder, so writing fails
+    requests = claude(completion(calls=(TICKET_CALL,)), completion("It was not saved."))
+    result = run_tool_loop("Yes")
+    assert "could not be saved" in json.loads(requests[1]["messages"][-1]["content"])["error"]
+    assert result.tool_runs[0].failed
+
+
+def test_one_failed_tool_does_not_stop_the_other(claude: Callable[..., Any]) -> None:
+    unknown = ("get_policy_owner", '{"doc_id": "POL-HR-999"}')
+    claude(completion(calls=(unknown, OWNER_CALL)), completion("One was found."))
+    assert [run.failed for run in run_tool_loop("Who owns both?").tool_runs] == [True, False]
+
+
+@pytest.mark.parametrize(
+    "invented", ["Created: TKT-12345678.", "Created: tkt-xxxx.", "Write to hr@zencorp.example."]
+)
+def test_invented_detail_is_corrected(claude: Callable[..., Any], invented: str) -> None:
+    requests = claude(completion(invented), completion("I have not created a ticket."))
+    result = run_tool_loop("What is my ticket number?")
+    assert [m["content"] for m in requests[1]["messages"][2:]] == [invented, tool_loop.CORRECTION]
+    assert result.answer == "I have not created a ticket."
+    assert invented not in str(result.messages)
+
+
+def test_invented_detail_twice_gives_the_fixed_reply(claude: Callable[..., Any]) -> None:
+    requests = claude(completion("It is TKT-12345678."), completion("It is TKT-87654321."))
+    result = run_tool_loop("What is my ticket number?")
+    assert len(requests) == 2
+    assert result.answer == UNRELIABLE_ANSWER
+    assert "TKT-" not in str(result.messages)
+
+
+def test_fixed_reply_still_reports_a_saved_ticket(
+    claude: Callable[..., Any], tickets_in_tmp: Path
+) -> None:
+    wrong = completion("It is TKT-12345678.")
+    claude(completion(calls=(TICKET_CALL,)), wrong, wrong)
+    answer = run_tool_loop("Yes").answer
+    assert json.loads(tickets_in_tmp.read_text(encoding="utf-8"))["ticket_id"] in answer
+    assert "TKT-12345678" not in answer
+
+
+def test_claude_may_call_the_tool_after_a_correction(claude: Callable[..., Any]) -> None:
+    answer = "Contact finance-ops@zencorp.example."
+    requests = claude(completion(answer), completion(calls=(OWNER_CALL,)), completion(answer))
+    assert run_tool_loop("Who owns the travel policy?").answer == answer
+    assert [m["role"] for m in requests[2]["messages"]] == ["system", "user", "assistant", "tool"]
+
+
+def test_details_from_earlier_turns_or_the_user_are_allowed(claude: Callable[..., Any]) -> None:
+    contact = "Contact finance-ops@zencorp.example."
+    requests = claude(
+        completion(calls=(OWNER_CALL,)), completion(contact), completion(contact),
+        completion("I cannot look up tkt-00000001."),
+    )
+    first = run_tool_loop("Who owns it?")
+    second = run_tool_loop("Say that again", first.messages)
+    run_tool_loop("Where is TKT-00000001?", second.messages)
+    assert len(requests) == 4  # no corrections
 
 
 # ---------- failures ----------

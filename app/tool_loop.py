@@ -11,6 +11,10 @@ and find policy IDs. The tools are in app/tools.py, the rules in prompts/tool_as
 Arguments are validated with the Pydantic models in TOOL_ARGUMENTS. Every request in a reply
 is checked before any of them runs; a rejected one is reported to Claude and never runs.
 
+Any tool failure is returned to Claude as {"error": ...}, so it can explain the problem. Before
+an answer is returned, code checks that its ticket IDs and email addresses really came from
+the conversation. Claude gets one chance to correct them, then a fixed reply is used.
+
 To continue a conversation (e.g. to confirm a ticket), pass the previous result's messages as
 `history`. The prompt tells Claude to ask before creating a ticket; code does not enforce it.
 
@@ -24,6 +28,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 import uuid
 from collections.abc import Callable, Sequence
@@ -56,6 +61,15 @@ logger = logging.getLogger(__name__)
 
 PROMPT_PATH = PROJECT_ROOT / "prompts" / "tool_assistant_v1.txt"
 MAX_TOOL_ROUNDS = 5  # then Claude must answer in text, so the loop always ends
+UNEXPECTED_ERROR = "The tool failed unexpectedly, so its result is not known."
+# Details that only a tool, the policy text or the user can supply: ticket IDs and emails.
+CHECKED_DETAIL_RE = re.compile(r"\bTKT-\w+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+", re.IGNORECASE)
+CORRECTION = (
+    "Your last reply was not shown to the user: it contained a ticket ID or email address that "
+    "no tool returned. Reply again using only details from tool results, the policy text or the "
+    "user. If a tool failed or was not called, say so."
+)
+UNRELIABLE_ANSWER = "Sorry, I could not give a reliable answer to this. Please try again."
 NO_CONTEXT = "(No relevant policy text was found for this message.)"
 
 TOOL_FUNCTIONS: dict[str, Callable[..., BaseModel]] = {
@@ -76,6 +90,10 @@ class ToolRun:
 
     name: str
     result: dict[str, Any]
+
+    @property
+    def failed(self) -> bool:
+        return "error" in self.result
 
 
 @dataclass(frozen=True)
@@ -131,12 +149,19 @@ def check_request(call: ToolCall) -> BaseModel | ToolRun:
 
 
 def run_tool(name: str, arguments: BaseModel) -> ToolRun:
-    """Run a tool with validated arguments. A failure becomes an 'error' result for Claude."""
+    """Run a tool with validated arguments. A failure becomes an 'error' result for Claude.
+
+    Unexpected exceptions are included, with a general message: their own text could contain
+    paths or other internal details.
+    """
     try:
         result = TOOL_FUNCTIONS[name](**arguments.model_dump()).model_dump()
     except ToolError as exc:
         logger.warning("Tool failed. tool=%s", name)
         return ToolRun(name, {"error": str(exc)})
+    except Exception as exc:  # noqa: BLE001  # a tool must never crash the conversation
+        logger.error("Tool failed unexpectedly. tool=%s error=%s", name, type(exc).__name__)
+        return ToolRun(name, {"error": UNEXPECTED_ERROR})
     logger.info("Tool succeeded. tool=%s", name)
     return ToolRun(name, result)
 
@@ -202,6 +227,27 @@ def tool_result_message(call: ToolCall, run: ToolRun) -> Message:
     return {"role": "tool", "tool_call_id": call.id, "content": content}
 
 
+# ---------- Answer check ----------
+
+
+def has_invented_details(answer: str, messages: Sequence[Message]) -> bool:
+    """True if the answer has a ticket ID or email that no tool, policy text or user gave.
+
+    Claude's own messages do not count as a source.
+    """
+    sources = " ".join(m["content"] for m in messages if m["role"] in ("user", "tool"))
+    known = {detail.casefold() for detail in CHECKED_DETAIL_RE.findall(sources)}
+    return any(detail.casefold() not in known for detail in CHECKED_DETAIL_RE.findall(answer))
+
+
+def safe_answer(runs: Sequence[ToolRun]) -> str:
+    """Fixed reply for an unreliable answer. It still reports any ticket that was saved."""
+    saved = [run.result["ticket_id"] for run in runs if "ticket_id" in run.result]
+    if not saved:
+        return UNRELIABLE_ANSWER
+    return f"Your ticket was created: {', '.join(saved)}. I could not give a reliable answer to the rest."
+
+
 # ---------- Loop ----------
 
 
@@ -234,19 +280,33 @@ def run_tool_loop(text: str, history: Sequence[Message] = ()) -> ToolLoopResult:
     system: Message = {"role": "system", "content": load_system_prompt()}
     messages = [*history, user_message(text)]
     runs: list[ToolRun] = []
+    correction: list[Message] = []  # a rejected answer and why; not kept in the conversation
+    corrected = False
 
     for round_number in range(MAX_TOOL_ROUNDS + 1):
         tool_choice = "auto" if round_number < MAX_TOOL_ROUNDS else "none"
         try:
-            response = call_claude([system, *messages], tool_choice, request_id)
+            response = call_claude([system, *messages, *correction], tool_choice, request_id)
         except (ClaudeClientError, StructuredOutputError) as exc:
             raise ToolLoopError(f"The model call failed ({type(exc).__name__}).", runs) from exc
         if not response.tool_calls:
-            messages.append({"role": "assistant", "content": response.answer})
+            answer = response.answer
+            if has_invented_details(answer, messages):
+                logger.warning("Answer had details no tool returned. request_id=%s", request_id)
+                if not corrected and tool_choice == "auto":
+                    corrected = True
+                    correction = [
+                        {"role": "assistant", "content": answer},
+                        {"role": "user", "content": CORRECTION},
+                    ]
+                    continue
+                answer = safe_answer(runs)
+            messages.append({"role": "assistant", "content": answer})
             logger.info("Tool loop finished. request_id=%s tools_run=%d", request_id, len(runs))
-            return ToolLoopResult(response.answer, tuple(runs), messages)
+            return ToolLoopResult(answer, tuple(runs), messages)
         if tool_choice == "none":
             break
+        correction = []
         messages.append(tool_request_message(response))
         # Check every request before running any, so nothing runs ahead of a rejection.
         checked = [(call, check_request(call)) for call in response.tool_calls]
@@ -272,7 +332,7 @@ def main() -> None:
             continue
         history = result.messages
         for run in result.tool_runs:
-            print(f"[tool: {run.name}]")
+            print(f"[tool: {run.name}{' - failed' if run.failed else ''}]")
         print(f"ZenAssist: {result.answer}")
 
 
