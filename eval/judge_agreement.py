@@ -1,10 +1,14 @@
 """Compare hand labels with the faithfulness judge.
 
-Set 1: 10 ZenAssist answers from docs/faithfulness_results.json. They were chosen, not drawn at
+Set 1: 10 ZenAssist answers. They were chosen, not drawn at
        random: those with several claims, a rule to apply or two citations, plus one
        "not found" answer, because these are the easiest to misjudge.
 Set 2: 5 answers with one deliberate mistake each (eval/judge_error_answers.json), to test
        whether the judge catches unfaithful answers. They are not ZenAssist's own answers.
+
+The labels are the human reference, so the answers they belong to are frozen, with the judge's
+verdicts, in docs/human_reference_answers.json (plus Q5, Q10 and Q15, which set 2 is based on).
+Do not update that file: docs/faithfulness_results.json changes with every run, the labels do not.
 
 1. --create writes the labelling sheets docs/human_faithfulness_labels.md and
    docs/human_faithfulness_labels_errors.md with the cited policy text and without the judge's
@@ -36,7 +40,6 @@ if str(ROOT) not in sys.path:
 
 from faithfulness_eval import (
     DEFAULT_DELAY_SECONDS,
-    JSON_PATH,
     PROMPT_PATH,
     EvalRun,
     Record,
@@ -46,6 +49,7 @@ from faithfulness_eval import (
 
 from app.section_parser import parse_policy_sections
 
+REFERENCE_PATH = ROOT / "docs" / "human_reference_answers.json"
 SHEET_PATH = ROOT / "docs" / "human_faithfulness_labels.md"
 ERROR_ANSWERS_PATH = ROOT / "eval" / "judge_error_answers.json"
 ERROR_RESULTS_PATH = ROOT / "docs" / "judge_error_results.json"
@@ -303,8 +307,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     mode.add_argument("--judge", action="store_true", help="judge the 5 altered answers")
     args = parser.parse_args(argv)
     try:
-        real = load_selected(JSON_PATH)
-        errors = load_error_results(load_error_records(JSON_PATH))
+        real = load_selected(REFERENCE_PATH)
+        errors = load_error_results(load_error_records(REFERENCE_PATH))
         if args.create:
             write_sheet(SHEET_PATH, real, "10 answers")
             write_sheet(ERROR_SHEET_PATH, errors, "5 altered answers")

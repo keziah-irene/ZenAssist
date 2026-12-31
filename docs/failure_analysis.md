@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-30  
 **Scope:** the 30 ZenAssist answers in `docs/faithfulness_results.json`  
-**Method:** each answer was compared with the expected answer in `eval/golden.csv`, the policy text it cites and the sections that were retrieved. Classified by AI; to be confirmed by a person.
+**Method:** each answer was compared with the expected answer in `eval/golden.csv`, the policy text it cites and the sections that were retrieved. Classified by AI; categories confirmed by Keziah Irene, 2026-12-31.
 
 ## Result
 
@@ -55,7 +55,7 @@ The two causes found were "Retrieval missed it" (Q14) and "Policy ambiguous" (Q7
 
 ## Rerun after the fixes
 
-29 of 30 answers were judged faithful (30 of 30 before). Q7 and Q14 are faithful; **Q9 is new: judged unfaithful.** Classified by AI; to be confirmed by a person.
+29 of 30 answers were judged faithful (30 of 30 before). Q7 and Q14 are faithful; **Q9 is new: judged unfaithful.** Human check (Keziah Irene, 2026-12-31): the Q9 answer is faithful, so this is probably a judge error.
 
 | Claim in the Q9 answer that the judge rejected | Assessment |
 |---|---|
@@ -63,7 +63,7 @@ The two causes found were "Retrieval missed it" (Q14) and "Policy ambiguous" (Q7
 | "You would need that approval first" | Follows from POL-HR-002 3.1 |
 | "The policy does not mention stays of a set length" | True, but there are no words to quote for something a policy leaves out. The judge accepted the same kind of statement for Q7 |
 
-- **Likely cause:** a judge error, not a wrong answer. The judge prompt has no rule for "the policy does not mention" statements.
+- **Likely cause:** the judge prompt has no rule for "the policy does not mention" statements.
 - **Side effect of rule 7:** it makes such statements more common, so more verdicts like this are possible. In Q9 the added sentence was not needed.
 - The verdict is kept as given. No answer or judge rule was changed because of it.
 

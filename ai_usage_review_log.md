@@ -9,7 +9,7 @@ Short version. The full entries for Days 1–14 are in git: `git show 5e0bf6d:ai
 | 4–5 | FastAPI /health and /ask stub, more tests | Live curl; 32 tests passed | None in the app code | Done |
 | 6 | OpenRouter client, temperature and model tests | Live runs; answers compared with policies | HTTP 402 because no max_tokens was set → 500 | Done |
 | 7 | Prompts v1 and v2, compared on 10 questions | Scored by me: v1 27/30, v2 28/30 → v2 used | 9 scores were inconsistent → corrected | Done |
-| 7 | .env check by AI | – | **2 API keys were printed in the AI chat** → must be rotated | **Confirm rotated** |
+| 7 | .env check by AI | – | **2 API keys were printed in the AI chat** → both rotated, confirmed by me | Done |
 | 8 | Validated JSON answers, one retry, safe fallback | 20 live questions: 20 valid, 17/17 citations right | Unescaped log IDs and 3 other validation gaps → fixed | Done |
 | 9 | /ask and streaming, timeouts, retries | Mocked errors and live calls; no key in responses or logs | SDK waited up to 600 s and added its own retries → 30 s limit, SDK retries off | Done |
 | 9 | Cost log, prompt caching, cost estimate | Logged tokens match API usage; about $0.24/month | Cached input is priced at the full rate, so cost is overstated | Done |
@@ -22,6 +22,7 @@ Short version. The full entries for Days 1–14 are in git: `git show 5e0bf6d:ai
 | 14 | Judged the 30 answers | Run by me with Haiku, then Nemotron: 30/30 faithful; AI read every claim check | Q14 is faithful but wrong (needs the owner lookup tool) | Done; Q14 fixed below |
 | 14 | Rate limits and saved progress for the judge | 842 tests passed; retries and fallback tested with mocks only | A re-run overwrote the results → restored from git; runs now resume by default | Done |
 | 14 | Judge checked against my hand labels | 10 real answers: 10/10 agree. 5 answers with a planted mistake: the judge caught 5/5; my first labels agreed on 2/5 | I missed 3 mistakes (A1, A3, A5) → labels corrected after AI explained them, so the final 15/15 is not fully independent | Done |
-| 14 | Failure analysis and two fixes: policy owner added to the context, answer prompt v3 | Run by me with Haiku: owner questions 0/8 → 8/8; answers that say what the policy leaves open 2/7 → 6/7; 18 other questions unchanged | The first check for the prompt fix passed any "not found" → stricter check added | Done; Q7 only partly fixed, needs clearer policy text |
-| 14 | Faithfulness rerun and regression tests | Run by me with Nemotron: 29/30 faithful (30/30 before); undoing either fix makes the tests fail | Q9 judged unfaithful, probably a judge error (AI's reading) | Done; Q9 needs a human check |
+| 14 | Failure analysis and two fixes: policy owner added to the context, answer prompt v3 | Run by me with Haiku: owner questions 0/8 → 8/8; answers that say what the policy leaves open 2/7 → 6/7; 18 other questions unchanged | The first check for the prompt fix passed any "not found" → stricter check added | Done, categories confirmed by me; Q7 only partly fixed, needs clearer policy text |
+| 14 | Faithfulness rerun and regression tests | Run by me with Nemotron: 29/30 faithful (30/30 before); undoing either fix makes the tests fail | Q9 judged unfaithful; I checked it: the answer is faithful, probably a judge error | Done |
 | 14 | Judge prompt v2: rule for "the policy does not mention" statements | Tested with mocks only | – | **To do: run `eval/rejudge_v2.py`** (70 requests) |
+| 14 | RAG logging, README section, judge limitations | 901 tests passed; logs hold no question, answer or policy text | Regenerated answers no longer matched my 10 hand labels → labelled answers frozen in their own file | Done |

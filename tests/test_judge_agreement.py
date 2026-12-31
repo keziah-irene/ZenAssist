@@ -43,7 +43,7 @@ def label(sheet: str, not_faithful: tuple[str, ...] = ()) -> str:
 
 @pytest.fixture
 def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setattr(ja, "JSON_PATH", tmp_path / "r.json")
+    monkeypatch.setattr(ja, "REFERENCE_PATH", tmp_path / "r.json")
     monkeypatch.setattr(ja, "SHEET_PATH", tmp_path / "labels.md")
     monkeypatch.setattr(ja, "REPORT_PATH", tmp_path / "report.md")
     monkeypatch.setattr(ja, "ERROR_RESULTS_PATH", tmp_path / "errors.json")
@@ -141,7 +141,7 @@ def judge_missing(*missed: str):  # type: ignore[no-untyped-def]
 
 
 def test_altered_answers_use_the_original_context_and_cited_sections() -> None:
-    records = ja.load_error_records(ja.JSON_PATH)
+    records = ja.load_error_records(ja.REFERENCE_PATH)
     assert len(records) == 5
     for record in records:
         assert record.citations and record.verdict is None
@@ -189,3 +189,14 @@ def test_failed_judging_exits_1(folder: Path, monkeypatch: pytest.MonkeyPatch) -
     with pytest.raises(SystemExit) as stop:
         ja.main(["--judge"])
     assert stop.value.code == 1 and calls == ["A1"]
+
+
+def test_saved_human_labels_still_match_their_answers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real reference: all 10 + 5 labels are filled in and belong to the frozen answers."""
+    monkeypatch.setattr(ja, "REPORT_PATH", tmp_path / "report.md")
+    ja.main([])
+    assert (tmp_path / "report.md").read_text("utf-8") == (
+        ja.ROOT / "docs" / "judge_agreement.md"
+    ).read_text("utf-8")

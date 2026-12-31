@@ -1,5 +1,6 @@
 """Tests for app/rag.py: top-4 retrieval and prompt building (offline, temporary store)."""
 
+import logging
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -210,3 +211,32 @@ def test_prompt_file_without_placeholder_is_reported(tmp_path: Path) -> None:
 
     with pytest.raises(PromptTemplateError, match="{question} exactly once"):
         build_prompt("Some question", [], path)
+
+
+# ---------- Logging ----------
+
+
+def test_retrieval_and_prompt_are_logged_without_text(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    store = make_store(tmp_path / "db", ["1.1", "2.1"])
+    question = "How much sick leave?"
+
+    with caplog.at_level(logging.DEBUG, logger="app.rag"):
+        build_prompt(question, retrieve_chunks(question, store, KeywordEmbedder()))
+
+    assert "Retrieved chunks. count=2 best_score=" in caplog.text
+    assert "POL-TEST-001#1.1" in caplog.text
+    assert "Built prompt. template=answer_v3.txt chunks=2" in caplog.text
+    assert question not in caplog.text
+    assert TEXTS["1.1"] not in caplog.text
+
+
+def test_empty_store_logs_a_warning(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr("app.rag.search", lambda *args, **kwargs: [])
+
+    assert retrieve_chunks("sick leave", embedder=KeywordEmbedder()) == []
+
+    assert [record.levelname for record in caplog.records] == ["WARNING"]

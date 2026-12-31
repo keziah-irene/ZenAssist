@@ -7,9 +7,14 @@ All search work (question checks, embedding, ChromaDB query, ranking) is done by
 app/retrieval.py. The answer rules live in prompts/answer_v3.txt, which is used
 unchanged: only its {context} and {question} placeholders are filled in. v3 is v2 plus rule 7
 (do not narrow or widen a rule); the evidence is in docs/fix_comparison.md.
+
+Logs hold counts, scores, chunk IDs and timings, never question or policy text. Errors are
+raised, not logged here: app/main.py logs them once.
 """
 
+import logging
 import re
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -18,6 +23,8 @@ from app.ingestion import DEFAULT_EMBEDDING_MODEL, DEFAULT_VECTOR_DB_DIR, Embedd
 from app.query_rewriting import rewrite_query
 from app.retrieval import SearchResult, clean_question, get_embedder, search
 from app.settings import PROJECT_ROOT
+
+logger = logging.getLogger(__name__)
 
 # Separate from retrieval.DEFAULT_TOP_K (3), which the Day 10 search review relies on.
 RAG_TOP_K = 4
@@ -50,14 +57,25 @@ def retrieve_chunks(
     The default embedder is always DEFAULT_EMBEDDING_MODEL, so a store built with another
     model is an error: its scores could not be compared with the abstention threshold.
     """
+    started = time.perf_counter()
     query = rewrite_query(clean_question(question)) if rewrite else question
-    return search(
+    chunks = search(
         query,
         top_k=RAG_TOP_K,
         store_dir=store_dir,
         embedder=embedder or get_embedder(DEFAULT_EMBEDDING_MODEL),
         categories=category_values(question) if filter_category else None,
     )
+    if not chunks:
+        logger.warning("Retrieval found no chunks; the vector store may be empty")
+        return chunks
+    logger.info(
+        "Retrieved chunks. count=%d best_score=%.3f latency_ms=%d rewrite=%s filter_category=%s",
+        len(chunks), chunks[0].score, round((time.perf_counter() - started) * 1000),
+        rewrite, filter_category,
+    )
+    logger.debug("Retrieved chunk_ids=%s", [chunk.chunk_id for chunk in chunks])
+    return chunks
 
 
 def escape_delimiters(text: str) -> str:
@@ -118,6 +136,11 @@ def build_prompt(
         "{question}": escape_delimiters(clean_question(question)),
     }
     # One pass, so a literal "{question}" inside a policy is never filled in.
-    return PLACEHOLDER_RE.sub(
+    prompt = PLACEHOLDER_RE.sub(
         lambda match: values[match.group()], load_prompt_template(prompt_path)
     )
+    logger.debug(
+        "Built prompt. template=%s chunks=%d characters=%d",
+        prompt_path.name, len(chunks), len(prompt),
+    )
+    return prompt
