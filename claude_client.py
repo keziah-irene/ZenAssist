@@ -97,6 +97,15 @@ class ClaudeClientError(Exception):
 
 
 @dataclass(frozen=True)
+class ToolCall:
+    """One tool the model asked for. arguments is its JSON text, not checked yet."""
+
+    id: str
+    name: str
+    arguments: str
+
+
+@dataclass(frozen=True)
 class ModelResponse:
     """The model's answer plus token usage and why the response ended.
 
@@ -117,6 +126,7 @@ class ModelResponse:
     # report it, so it is unknown whether caching happened. Both are included in input_tokens.
     cache_read_tokens: int | None = None
     cache_write_tokens: int | None = None
+    tool_calls: tuple[ToolCall, ...] = ()  # only set by send_messages() with tools
 
 
 @dataclass(frozen=True)
@@ -354,17 +364,42 @@ def ask_model(
     if not question or not question.strip():
         raise ClaudeClientError("Question must not be empty.")
 
+    return send_messages(
+        build_messages(question, system_prompt, cache_system_prompt),
+        temperature=temperature,
+        max_tokens=max_tokens,
+        model=model,
+        max_attempts=max_attempts,
+    )
+
+
+def send_messages(
+    messages: list[dict[str, Any]],
+    temperature: float = 0,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
+    model: str | None = None,
+    max_attempts: int = MAX_ATTEMPTS,
+    tools: list[dict[str, Any]] | None = None,
+    tool_choice: str = "auto",
+) -> ModelResponse:
+    """Send a whole conversation, optionally with tool definitions, and return the reply.
+
+    With tools, the model may ask for some instead of answering: see ModelResponse.tool_calls.
+    tool_choice "auto" lets the model decide; "none" makes it answer in text.
+    """
     config = load_config(model)
     client = build_client(config)
+    tool_options = {"tools": tools, "tool_choice": tool_choice} if tools else {}
 
     try:
         completion = create_with_retries(
             client,
             max_attempts=max_attempts,
             model=config.model,
-            messages=build_messages(question, system_prompt, cache_system_prompt),  # type: ignore[arg-type]
+            messages=messages,
             temperature=temperature,
             max_tokens=max_tokens,
+            **tool_options,
         )
     except APIError as exc:
         status = getattr(exc, "status_code", None)
@@ -390,6 +425,19 @@ def ask_model(
         model=_served_model(completion, config.model),
         cache_read_tokens=_usage_detail(usage, "cached_tokens"),
         cache_write_tokens=_usage_detail(usage, "cache_write_tokens"),
+        tool_calls=_tool_calls(choice.message),
+    )
+
+
+def _tool_calls(message: object) -> tuple[ToolCall, ...]:
+    """The function calls in a reply, or () if there are none."""
+    calls = getattr(message, "tool_calls", None)
+    if not isinstance(calls, list):
+        return ()
+    return tuple(
+        ToolCall(call.id, call.function.name, call.function.arguments or "")
+        for call in calls
+        if getattr(call, "function", None)
     )
 
 

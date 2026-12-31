@@ -1,0 +1,280 @@
+"""Claude tool-use loop: Claude decides whether to call a tool, and the app runs it.
+
+    user message + tool definitions -> Claude
+        -> tool request -> check the arguments -> run the tool -> tool result -> Claude
+           (repeated if needed)
+        -> final answer
+
+Policy text relevant to the message is sent with it, so Claude can answer policy questions
+and find policy IDs. The tools are in app/tools.py, the rules in prompts/tool_assistant_v1.txt.
+
+Arguments are validated with the Pydantic models in TOOL_ARGUMENTS. Every request in a reply
+is checked before any of them runs; a rejected one is reported to Claude and never runs.
+
+To continue a conversation (e.g. to confirm a ticket), pass the previous result's messages as
+`history`. The prompt tells Claude to ask before creating a ticket; code does not enforce it.
+
+Logs hold tool names and outcomes, never messages, arguments or results.
+
+Try it (makes model calls, and create_ticket writes to tickets.jsonl):
+    .venv312\\Scripts\\python -m app.tool_loop
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+import uuid
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, ValidationError
+
+from app.cost_logger import log_model_call
+from app.ingestion import IngestionError
+from app.models import MAX_QUESTION_LENGTH, PolicyOwnerArguments, TicketArguments
+from app.rag import PromptTemplateError, assemble_context, escape_delimiters
+from app.rag_answer import is_relevant
+from app.reranking import RerankingError
+from app.retrieval import InvalidQueryError
+from app.retriever_switch import retrieve_configured
+from app.settings import PROJECT_ROOT
+from app.structured_output import (
+    EmptyResponseError,
+    StructuredOutputError,
+    build_user_message,
+    check_response,
+    describe_validation_error,
+)
+from app.tools import TOOL_DEFINITIONS, ToolError, create_ticket, get_policy_owner
+from claude_client import ClaudeClientError, ModelResponse, ToolCall, send_messages
+
+logger = logging.getLogger(__name__)
+
+PROMPT_PATH = PROJECT_ROOT / "prompts" / "tool_assistant_v1.txt"
+MAX_TOOL_ROUNDS = 5  # then Claude must answer in text, so the loop always ends
+NO_CONTEXT = "(No relevant policy text was found for this message.)"
+
+TOOL_FUNCTIONS: dict[str, Callable[..., BaseModel]] = {
+    "get_policy_owner": get_policy_owner,
+    "create_ticket": create_ticket,
+}
+TOOL_ARGUMENTS: dict[str, type[BaseModel]] = {
+    "get_policy_owner": PolicyOwnerArguments,
+    "create_ticket": TicketArguments,
+}
+
+Message = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ToolRun:
+    """One tool request and the result Claude was given ('error' if rejected or failed)."""
+
+    name: str
+    result: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ToolLoopResult:
+    """Claude's final answer, the tools run for it, and the conversation so far."""
+
+    answer: str
+    tool_runs: tuple[ToolRun, ...]
+    messages: list[Message]  # without the system prompt; pass as `history` to continue
+
+
+class ToolLoopError(Exception):
+    """The loop could not finish. tool_runs lists earlier requests, e.g. a saved ticket."""
+
+    def __init__(self, message: str, tool_runs: Sequence[ToolRun] = ()) -> None:
+        super().__init__(message)
+        self.tool_runs = tuple(tool_runs)
+
+
+# ---------- Tools ----------
+
+
+def validate_arguments(call: ToolCall) -> BaseModel:
+    """Check a request with its tool's Pydantic model. Raises ToolError; runs nothing.
+
+    Unknown arguments are rejected too: the functions have parameters the model must not
+    set, such as policy_dir.
+    """
+    model = TOOL_ARGUMENTS.get(call.name)
+    if model is None:
+        raise ToolError("There is no tool with that name.")
+    try:
+        arguments = json.loads(call.arguments or "{}")
+    except json.JSONDecodeError as exc:
+        raise ToolError("The arguments were not valid JSON.") from exc
+    if not isinstance(arguments, dict):
+        raise ToolError("The arguments must be a JSON object.")
+    try:
+        return model.model_validate(arguments)
+    except ValidationError as exc:
+        raise ToolError(f"Invalid arguments: {describe_validation_error(exc)}") from exc
+
+
+def check_request(call: ToolCall) -> BaseModel | ToolRun:
+    """The validated arguments, or the 'error' result to give Claude if they are invalid."""
+    try:
+        return validate_arguments(call)
+    except ToolError as exc:
+        # The name is model output, so only a known one is logged.
+        name = call.name if call.name in TOOL_ARGUMENTS else "unknown"
+        logger.warning("Tool request rejected. tool=%s", name)
+        return ToolRun(call.name, {"error": str(exc)})
+
+
+def run_tool(name: str, arguments: BaseModel) -> ToolRun:
+    """Run a tool with validated arguments. A failure becomes an 'error' result for Claude."""
+    try:
+        result = TOOL_FUNCTIONS[name](**arguments.model_dump()).model_dump()
+    except ToolError as exc:
+        logger.warning("Tool failed. tool=%s", name)
+        return ToolRun(name, {"error": str(exc)})
+    logger.info("Tool succeeded. tool=%s", name)
+    return ToolRun(name, result)
+
+
+# ---------- Messages ----------
+
+
+def load_system_prompt(path: Path = PROMPT_PATH) -> str:
+    """Read the assistant's rules."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise PromptTemplateError(
+            f"Could not read prompt file {path} ({type(exc).__name__})"
+        ) from exc
+
+
+def find_context(text: str) -> str:
+    """Policy text relevant to the message, or NO_CONTEXT (e.g. for a reply such as 'no')."""
+    try:
+        chunks = retrieve_configured(text)
+    except InvalidQueryError:  # too short to search for
+        return NO_CONTEXT
+    return assemble_context(chunks) if is_relevant(chunks) else NO_CONTEXT
+
+
+def user_message(text: str) -> Message:
+    """The user's message with its policy context. Raises InvalidQueryError if unusable."""
+    cleaned = text.strip()
+    if not cleaned or len(cleaned) > MAX_QUESTION_LENGTH:
+        raise InvalidQueryError(f"The message must be 1 to {MAX_QUESTION_LENGTH} characters.")
+    content = build_user_message(escape_delimiters(cleaned), find_context(cleaned))
+    return {"role": "user", "content": content}
+
+
+def tool_request_message(response: ModelResponse) -> Message:
+    """Claude's tool request, repeated in the conversation so the results can refer to it."""
+    return {
+        "role": "assistant",
+        "content": response.answer or None,
+        "tool_calls": [
+            {
+                "id": call.id,
+                "type": "function",
+                "function": {"name": call.name, "arguments": _json_object(call.arguments)},
+            }
+            for call in response.tool_calls
+        ],
+    }
+
+
+def _json_object(arguments: str) -> str:
+    """The arguments, or '{}' if not a JSON object: the API may reject the next request."""
+    try:
+        return arguments if isinstance(json.loads(arguments), dict) else "{}"
+    except json.JSONDecodeError:
+        return "{}"
+
+
+def tool_result_message(call: ToolCall, run: ToolRun) -> Message:
+    """A tool result, linked to its request by ID."""
+    content = json.dumps(run.result, ensure_ascii=False)
+    return {"role": "tool", "tool_call_id": call.id, "content": content}
+
+
+# ---------- Loop ----------
+
+
+def call_claude(messages: list[Message], tool_choice: str, request_id: str) -> ModelResponse:
+    """Send the conversation and the tools, log the usage, and check the reply is usable."""
+    started = time.perf_counter()
+    response = send_messages(messages, tools=TOOL_DEFINITIONS, tool_choice=tool_choice)
+    log_model_call(
+        request_id=request_id,
+        model=response.model,
+        input_tokens=response.input_tokens,
+        output_tokens=response.output_tokens,
+        latency_ms=round((time.perf_counter() - started) * 1000),
+    )
+    try:
+        check_response(response)  # a cut-off or refused reply must not run a tool
+    except EmptyResponseError:
+        if not response.tool_calls:
+            raise
+    return response
+
+
+def run_tool_loop(text: str, history: Sequence[Message] = ()) -> ToolLoopResult:
+    """Answer the user's message, running any tools Claude asks for.
+
+    Raises InvalidQueryError for an unusable message, PromptTemplateError or a retrieval
+    error if the prompt or policies cannot be read, and ToolLoopError if a model call fails.
+    """
+    request_id = uuid.uuid4().hex[:8]
+    system: Message = {"role": "system", "content": load_system_prompt()}
+    messages = [*history, user_message(text)]
+    runs: list[ToolRun] = []
+
+    for round_number in range(MAX_TOOL_ROUNDS + 1):
+        tool_choice = "auto" if round_number < MAX_TOOL_ROUNDS else "none"
+        try:
+            response = call_claude([system, *messages], tool_choice, request_id)
+        except (ClaudeClientError, StructuredOutputError) as exc:
+            raise ToolLoopError(f"The model call failed ({type(exc).__name__}).", runs) from exc
+        if not response.tool_calls:
+            messages.append({"role": "assistant", "content": response.answer})
+            logger.info("Tool loop finished. request_id=%s tools_run=%d", request_id, len(runs))
+            return ToolLoopResult(response.answer, tuple(runs), messages)
+        if tool_choice == "none":
+            break
+        messages.append(tool_request_message(response))
+        # Check every request before running any, so nothing runs ahead of a rejection.
+        checked = [(call, check_request(call)) for call in response.tool_calls]
+        for call, item in checked:
+            run = item if isinstance(item, ToolRun) else run_tool(call.name, item)
+            runs.append(run)
+            messages.append(tool_result_message(call, run))
+
+    raise ToolLoopError("Claude kept asking for tools instead of answering.", runs)
+
+
+def main() -> None:
+    """Chat in the terminal. An empty line ends the conversation."""
+    history: list[Message] = []
+    while text := input("You: ").strip():
+        try:
+            result = run_tool_loop(text, history)
+        except ToolLoopError as exc:
+            print(f"Error: {exc} Tool results so far: {[run.result for run in exc.tool_runs]}")
+            continue
+        except (InvalidQueryError, IngestionError, PromptTemplateError, RerankingError) as exc:
+            print(f"Error: {exc}")
+            continue
+        history = result.messages
+        for run in result.tool_runs:
+            print(f"[tool: {run.name}]")
+        print(f"ZenAssist: {result.answer}")
+
+
+if __name__ == "__main__":
+    main()

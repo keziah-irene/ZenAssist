@@ -130,6 +130,28 @@ class Question(BaseModel):
     asked_by: NonBlankStr | None = None
 
 
+class PolicyOwnerArguments(BaseModel):
+    """Arguments the model may send to get_policy_owner. Same limits as its JSON schema."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    doc_id: str = Field(pattern=DOC_ID_PATTERN)
+
+
+class TicketArguments(BaseModel):
+    """Arguments the model may send to create_ticket. Same limits as its JSON schema.
+
+    Spaces are stripped before the length check, so a summary of only spaces is rejected.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    category: Literal["Finance", "HR", "IT"]
+    summary: str = Field(
+        min_length=MIN_TICKET_SUMMARY_LENGTH, max_length=MAX_TICKET_SUMMARY_LENGTH
+    )
+
+
 class PolicyOwner(BaseModel):
     """The team that owns a policy, as returned by the get_policy_owner tool."""
 
