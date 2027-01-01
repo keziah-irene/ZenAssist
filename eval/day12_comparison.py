@@ -221,7 +221,10 @@ def build_report(results: Sequence[VariantResult]) -> str:
             "- With 15 questions, one question changes hit@4 by about 7 points, so 14 and 13 "
             "are close."
         ),
-        "- The questions and their expected chunks were written by AI and need a human check.",
+        (
+            "- The questions and their expected chunks were written by AI and checked by "
+            "Keziah Irene, 2027-01-01."
+        ),
         "- Latency was measured on one computer with 57 chunks; it will differ elsewhere.",
     ]
     return "\n".join(lines) + "\n"
