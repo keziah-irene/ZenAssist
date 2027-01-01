@@ -19,10 +19,11 @@ from app.models import TicketArguments
 from app.retrieval import InvalidQueryError, SearchResult
 from app.ticket_confirmation import DRAFT_DROPPED_NOTE, TICKET_CANCELLED_REPLY
 from app.tool_loop import (
-    MAX_TOOL_ROUNDS,
+    MAX_TOOL_CALLS,
     NO_CONTEXT,
     TOOL_ARGUMENTS,
     TOOL_FUNCTIONS,
+    TOOL_LIMIT_ERROR,
     UNEXPECTED_ERROR,
     UNRELIABLE_ANSWER,
     ToolLoopError,
@@ -142,11 +143,26 @@ def test_ticket_is_proposed_then_created_after_yes(
 
     second = run_tool_loop("Yes", first.messages, first.pending_ticket)
     [ticket] = [json.loads(line) for line in tickets_in_tmp.read_text("utf-8").splitlines()]
+    assert ticket.pop("user_id") == "local-user"  # saved, but not shown to Claude
     assert ticket["summary"] == "Laptop will not start"
     assert [(run.name, run.result) for run in second.tool_runs] == [("create_ticket", ticket)]
     assert ticket["ticket_id"] in second.answer
     assert second.pending_ticket is None
     assert len(requests) == 2  # no model call for the yes
+
+
+def test_dry_run_shows_the_ticket_without_creating_it(
+    claude: Callable[..., Any], tickets_in_tmp: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DRY_RUN", "true")
+    requests = claude()
+    result = run_tool_loop("yes", [], PENDING)
+    assert result.answer.startswith("Dry run: I would create this IT ticket")
+    assert "TKT-" not in str(result.messages)
+    assert "dry run: not created" in result.messages[0]["content"]  # Claude is told as well
+    assert result.pending_ticket is None
+    assert requests == []
+    assert not tickets_in_tmp.exists()
 
 
 def test_created_ticket_can_be_mentioned_later(
@@ -341,18 +357,53 @@ def test_argument_models_match_the_json_schemas() -> None:
 
 
 def test_last_round_makes_claude_answer(claude: Callable[..., Any]) -> None:
-    asks = [completion(calls=(OWNER_CALL,)) for _ in range(MAX_TOOL_ROUNDS)]
+    asks = [completion(calls=(OWNER_CALL,)) for _ in range(MAX_TOOL_CALLS)]
     requests = claude(*asks, completion("Final answer."))
     assert run_tool_loop("Who owns it?").answer == "Final answer."
-    assert [r["tool_choice"] for r in requests] == ["auto"] * MAX_TOOL_ROUNDS + ["none"]
+    assert [r["tool_choice"] for r in requests] == ["auto"] * MAX_TOOL_CALLS + ["none"]
+
+
+@pytest.mark.parametrize("rounds", [(7,), (3, 4), (4, 1)])
+def test_only_five_tools_run_however_they_are_grouped(
+    claude: Callable[..., Any], spies: dict[str, MagicMock], rounds: tuple[int, ...]
+) -> None:
+    asks = [completion(calls=(OWNER_CALL,) * count) for count in rounds]
+    requests = claude(*asks, completion("Final answer."))
+    result = run_tool_loop("Who owns it?")
+    assert spies["get_policy_owner"].call_count == 5
+    errors = [run.result["error"] for run in result.tool_runs if run.failed]
+    assert errors == [TOOL_LIMIT_ERROR] * (sum(rounds) - 5)
+    assert requests[-1]["tool_choice"] == "none"
+    assert result.answer == "Final answer."
+
+
+def test_rejected_calls_count_towards_the_limit(
+    claude: Callable[..., Any], spies: dict[str, MagicMock]
+) -> None:
+    calls = (("get_policy_owner", "{}"),) * 4 + (OWNER_CALL,) * 2
+    claude(completion(calls=calls), completion("Done."))
+    run_tool_loop("Who owns it?")
+    assert spies["get_policy_owner"].call_count == 1
+
+
+def test_fourth_ticket_in_an_hour_is_refused(
+    claude: Callable[..., Any], tickets_in_tmp: Path
+) -> None:
+    for _ in range(3):
+        assert not run_tool_loop("yes", [], PENDING, "asha").tool_runs[0].failed
+    refused = run_tool_loop("yes", [], PENDING, "asha")
+    assert refused.tool_runs[0].failed
+    assert "limit of 3 tickets per hour" in refused.answer
+    assert not run_tool_loop("yes", [], PENDING, "ravi").tool_runs[0].failed
+    assert len(tickets_in_tmp.read_text("utf-8").splitlines()) == 4
 
 
 def test_loop_stops_if_claude_never_answers(claude: Callable[..., Any]) -> None:
-    requests = claude(*[completion(calls=(OWNER_CALL,)) for _ in range(MAX_TOOL_ROUNDS + 1)])
+    requests = claude(*[completion(calls=(OWNER_CALL,)) for _ in range(MAX_TOOL_CALLS + 1)])
     with pytest.raises(ToolLoopError, match="kept asking") as caught:
         run_tool_loop("Who owns it?")
-    assert len(requests) == MAX_TOOL_ROUNDS + 1
-    assert len(caught.value.tool_runs) == MAX_TOOL_ROUNDS
+    assert len(requests) == MAX_TOOL_CALLS + 1
+    assert len(caught.value.tool_runs) == MAX_TOOL_CALLS
 
 
 # ---------- tool errors and invented results ----------

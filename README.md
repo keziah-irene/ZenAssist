@@ -93,6 +93,7 @@ The API uses the same function in `POST /ask` and `POST /ask/stream`.
 | Setting | Where | Value |
 |---|---|---|
 | Retriever | `RETRIEVER` in `.env` | `vector` (default), `hybrid`, `rerank`, `rewrite` or `filter` |
+| Dry run | `DRY_RUN` in `.env` | `false` (default), or `true` to show the ticket that would be created without creating it |
 | Chunks per question | `RAG_TOP_K` in `app/rag.py` | 4 |
 | Lowest score to answer | `MIN_RETRIEVAL_SCORE` in `app/rag_answer.py` | 0.55 |
 | Prompt | `PROMPT_PATH` in `app/rag.py` | `prompts/answer_v3.txt` |

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from app.models import Ticket, TicketArguments
+from app.models import Ticket, TicketArguments, TicketPreview
 
 TICKET_CANCELLED_REPLY = "OK, I have not created the ticket."
 DRAFT_DROPPED_NOTE = "(Your earlier ticket was not created, because you did not confirm it.)"
@@ -42,8 +42,13 @@ def format_proposal(pending: TicketArguments) -> str:
     )
 
 
-def format_created(ticket: Ticket) -> str:
-    """Tell the user that the ticket was saved."""
+def format_created(ticket: Ticket | TicketPreview) -> str:
+    """Tell the user that the ticket was saved, or what a dry run would have saved."""
+    if isinstance(ticket, TicketPreview):
+        return (
+            f"Dry run: I would create this {ticket.category} ticket now, but nothing was "
+            f"created.\nCategory: {ticket.category}\nSummary: {ticket.summary}"
+        )
     return f"Your {ticket.category} ticket has been created. The ticket ID is {ticket.ticket_id}."
 
 

@@ -180,6 +180,12 @@ class Ticket(BaseModel):
     status: Literal["open"] = "open"
 
 
+class TicketPreview(TicketArguments):
+    """The ticket a dry run would have created. It has no ID, because nothing was saved."""
+
+    status: Literal["dry run: not created"] = "dry run: not created"
+
+
 class Citation(BaseModel):
     """A reference to one numbered section of a policy document."""
 

@@ -37,6 +37,12 @@ def tickets_in_tmp(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     return path
 
 
+@pytest.fixture(autouse=True)
+def no_dry_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Turn dry-run mode off, whatever DRY_RUN is in the environment or .env."""
+    monkeypatch.delenv("DRY_RUN", raising=False)
+
+
 @pytest.fixture
 def leave_chunk(monkeypatch: pytest.MonkeyPatch) -> SearchResult:
     """Make retrieval return one annual leave chunk, so API tests need no vector store."""

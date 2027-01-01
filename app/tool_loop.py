@@ -65,6 +65,7 @@ from app.ticket_confirmation import (
     read_confirmation,
 )
 from app.tools import (
+    DEFAULT_USER_ID,
     TOOL_DEFINITIONS,
     ToolError,
     create_ticket,
@@ -77,7 +78,8 @@ logger = logging.getLogger(__name__)
 
 PROMPT_PATH = PROJECT_ROOT / "prompts" / "tool_assistant_v2.txt"
 MAX_TOKENS = 1000  # includes Claude's thinking; a cut-off reply is an error
-MAX_TOOL_ROUNDS = 5  # then Claude must answer in text, so the loop always ends
+MAX_TOOL_CALLS = 5  # per user message, including rejected and failed calls
+TOOL_LIMIT_ERROR = "This tool was not run: the limit of tool calls for one message was reached."
 UNEXPECTED_ERROR = "The tool failed unexpectedly, so its result is not known."
 # Details that only a tool, the policy text or the user can supply: ticket IDs and emails.
 CHECKED_DETAIL_RE = re.compile(r"\bTKT-\w+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+", re.IGNORECASE)
@@ -270,7 +272,7 @@ def has_invented_details(answer: str, messages: Sequence[Message]) -> bool:
 
 
 def answer_confirmation(
-    text: str, history: Sequence[Message], pending: TicketArguments
+    text: str, history: Sequence[Message], pending: TicketArguments, user_id: str
 ) -> ToolLoopResult | None:
     """Create or cancel the proposed ticket, without a model call.
 
@@ -285,7 +287,7 @@ def answer_confirmation(
     content = f"<question>\n{escape_delimiters(text.strip())}\n</question>"
     if confirmed:
         try:
-            ticket = create_ticket(pending, text)
+            ticket = create_ticket(pending, text, user_id)
             answer, run = format_created(ticket), ToolRun(CREATE_TICKET, ticket.model_dump())
         except ToolError as exc:
             answer, run = format_failed(exc), ToolRun(CREATE_TICKET, {"error": str(exc)})
@@ -295,7 +297,8 @@ def answer_confirmation(
         content += f"\n\n<ticket_result>\n{record}\n</ticket_result>"
     else:
         answer = TICKET_CANCELLED_REPLY
-    logger.info("Ticket reply. confirmed=%s created=%s", confirmed, confirmed and not still_pending)
+    created = any("ticket_id" in run.result for run in runs)  # not in a dry run
+    logger.info("Ticket reply. confirmed=%s created=%s", confirmed, created)
     messages = [
         *history, {"role": "user", "content": content}, {"role": "assistant", "content": answer}
     ]
@@ -330,17 +333,19 @@ def run_tool_loop(
     text: str,
     history: Sequence[Message] = (),
     pending_ticket: TicketArguments | None = None,
+    user_id: str = DEFAULT_USER_ID,
 ) -> ToolLoopResult:
     """Answer the user's message, running any tools Claude asks for.
 
     `pending_ticket` is the previous result's. A yes creates it; anything else does not.
+    At most MAX_TOOL_CALLS tools run; then Claude must answer in text, so the loop always ends.
     Always replace the stored one with the new result's, and drop it if this raises.
 
     Raises InvalidQueryError for an unusable message, PromptTemplateError or a retrieval
     error if the prompt or policies cannot be read, and ToolLoopError if a model call fails.
     """
     if pending_ticket is not None:
-        confirmation = answer_confirmation(text, history, pending_ticket)
+        confirmation = answer_confirmation(text, history, pending_ticket, user_id)
         if confirmation is not None:
             return confirmation
 
@@ -352,8 +357,8 @@ def run_tool_loop(
     correction: list[Message] = []  # a rejected answer and why; not kept in the conversation
     corrected = False
 
-    for round_number in range(MAX_TOOL_ROUNDS + 1):
-        tool_choice = "auto" if round_number < MAX_TOOL_ROUNDS else "none"
+    while True:
+        tool_choice = "auto" if len(runs) < MAX_TOOL_CALLS else "none"
         try:
             response = call_claude([system, *messages, *correction], tool_choice, request_id)
         except (ClaudeClientError, StructuredOutputError) as exc:
@@ -384,7 +389,9 @@ def run_tool_loop(
         # Check every request before running any, so nothing runs ahead of a rejection.
         checked = [(call, check_request(call)) for call in response.tool_calls]
         for call, item in checked:
-            if isinstance(item, ToolRun):
+            if len(runs) >= MAX_TOOL_CALLS:
+                run = ToolRun(call.name, {"error": TOOL_LIMIT_ERROR})
+            elif isinstance(item, ToolRun):
                 run = item
             elif call.name == PROPOSE_TICKET and proposed is not None:
                 run = ToolRun(call.name, {"error": SECOND_PROPOSAL_ERROR})

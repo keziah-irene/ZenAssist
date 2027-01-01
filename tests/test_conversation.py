@@ -71,7 +71,7 @@ def histories(monkeypatch: pytest.MonkeyPatch) -> list[list[Message]]:
     """Replaces the tool loop; collects the history it was given for each message."""
     seen: list[list[Message]] = []
 
-    def fake(text: str, history: Sequence[Message], pending: object) -> ToolLoopResult:
+    def fake(text: str, history: Sequence[Message], *_: object) -> ToolLoopResult:
         seen.append(list(history))
         new = turn(text, f"Reply to {text}").messages
         return ToolLoopResult(f"Reply to {text}", (), [*history, *new])

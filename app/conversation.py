@@ -47,6 +47,7 @@ from app.tool_loop import (
     ToolLoopResult,
     run_tool_loop,
 )
+from app.tools import DEFAULT_USER_ID, DRY_RUN_NOTICE, is_dry_run
 
 logger = logging.getLogger(__name__)
 
@@ -236,7 +237,7 @@ def without_proposal(state: ConversationState) -> ConversationState:
 
 
 def reply_to(
-    text: str, state: ConversationState
+    text: str, state: ConversationState, user_id: str = DEFAULT_USER_ID
 ) -> tuple[ToolLoopResult, ConversationState]:
     """Answer the user's message and return the result with the new state.
 
@@ -245,7 +246,7 @@ def reply_to(
     """
     state = compact(state)
     history = build_history(state)
-    result = run_tool_loop(text, history, state.pending_ticket)
+    result = run_tool_loop(text, history, state.pending_ticket, user_id)
     turn = Turn(text.strip(), tuple(result.messages[len(history):]), results_to_keep(result))
     return result, replace(
         state, turns=(*state.turns, turn), pending_ticket=result.pending_ticket
@@ -255,6 +256,8 @@ def reply_to(
 def main() -> None:
     """Chat in the terminal. An empty line ends the conversation."""
     state = ConversationState()
+    if is_dry_run():
+        print(DRY_RUN_NOTICE)
     while text := input("You: ").strip():
         try:
             result, state = reply_to(text, state)

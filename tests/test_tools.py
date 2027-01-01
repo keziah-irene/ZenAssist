@@ -5,6 +5,7 @@ from __future__ import annotations
 import inspect
 import json
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,9 @@ from loader import load_documents
 
 
 def read_tickets(path: Path) -> list[dict[str, str]]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    """The saved tickets, without the user_id that is stored with each one."""
+    saved = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    return [{key: value for key, value in item.items() if key != "user_id"} for item in saved]
 
 
 # ---------- get_policy_owner ----------
@@ -86,8 +89,10 @@ def proposal(category: str = "IT", summary: str = "Laptop will not start") -> Ti
     return TicketArguments.model_validate({"category": category, "summary": summary})
 
 
-def create(category: str, summary: str) -> Ticket:
-    return create_ticket(proposal(category, summary), "yes")
+def create(category: str, summary: str, user_id: str = "asha") -> Ticket:
+    ticket = create_ticket(proposal(category, summary), "yes", user_id)
+    assert isinstance(ticket, Ticket)
+    return ticket
 
 
 def test_proposing_writes_nothing(tickets_in_tmp: Path) -> None:
@@ -108,7 +113,7 @@ def test_invalid_proposal(category: str, summary: str) -> None:
 
 
 def test_confirmed_ticket_is_returned_and_written(tickets_in_tmp: Path) -> None:
-    ticket = create_ticket(proposal(), "Yes")
+    ticket = create_ticket(proposal(), "Yes", "asha")
     assert (ticket.category, ticket.summary) == ("IT", "Laptop will not start")
     assert ticket.status == "open"
     assert read_tickets(tickets_in_tmp) == [ticket.model_dump()]
@@ -116,14 +121,14 @@ def test_confirmed_ticket_is_returned_and_written(tickets_in_tmp: Path) -> None:
 
 def test_yes_without_a_proposal_writes_nothing(tickets_in_tmp: Path) -> None:
     with pytest.raises(ToolError, match="no ticket waiting"):
-        create_ticket(None, "yes")
+        create_ticket(None, "yes", "asha")
     assert not tickets_in_tmp.exists()
 
 
 @pytest.mark.parametrize("reply", ["", "no", "ok", "maybe", "yes, but make it HR", "yes?no"])
 def test_proposal_without_a_yes_writes_nothing(tickets_in_tmp: Path, reply: str) -> None:
     with pytest.raises(ToolError, match="not confirmed"):
-        create_ticket(proposal(), reply)
+        create_ticket(proposal(), reply, "asha")
     assert not tickets_in_tmp.exists()
 
 
@@ -141,7 +146,7 @@ def test_tickets_are_appended_one_per_line(tickets_in_tmp: Path) -> None:
 
 def test_parallel_tickets_are_all_written(tickets_in_tmp: Path) -> None:
     with ThreadPoolExecutor(max_workers=8) as pool:
-        created = list(pool.map(lambda n: create("IT", f"Request {n}"), range(40)))
+        created = list(pool.map(lambda n: create("IT", f"Request {n}", f"user{n}"), range(40)))
     written = read_tickets(tickets_in_tmp)
     assert {item["ticket_id"] for item in written} == {ticket.ticket_id for ticket in created}
     assert len(written) == 40
@@ -150,7 +155,98 @@ def test_parallel_tickets_are_all_written(tickets_in_tmp: Path) -> None:
 def test_write_failure_is_raised(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(tools.TICKETS_FILE_ENV, str(tmp_path))  # a folder, not a file
     with pytest.raises(ToolError, match="could not be saved"):
-        create_ticket(proposal(), "yes")
+        create_ticket(proposal(), "yes", "asha")
+
+
+# ---------- at most 3 tickets per user per hour ----------
+
+
+def save_old_ticket(path: Path, minutes_ago: float, user_id: str | None = "asha") -> None:
+    created = datetime.now(UTC) - timedelta(minutes=minutes_ago)
+    item = {"created_at": created.strftime(tools.TIME_FORMAT)}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as file:
+        file.write(json.dumps(item | ({"user_id": user_id} if user_id else {})) + "\n")
+
+
+def test_limit_is_per_user(tickets_in_tmp: Path) -> None:
+    for number in range(3):
+        create("IT", f"Request {number}")
+    with pytest.raises(ToolError, match="limit of 3 tickets per hour"):
+        create("IT", "Request 4")
+    create("IT", "Another user", "ravi")
+    assert len(read_tickets(tickets_in_tmp)) == 4
+
+
+def test_only_the_last_hour_counts(tickets_in_tmp: Path) -> None:
+    for minutes in (61, 59, 30):
+        save_old_ticket(tickets_in_tmp, minutes)
+    save_old_ticket(tickets_in_tmp, 5, user_id=None)  # saved before users were recorded
+    create("IT", "Third in this hour")
+    with pytest.raises(ToolError, match="limit"):
+        create("IT", "Fourth in this hour")
+
+
+def test_simultaneous_requests_cannot_pass_the_limit(tickets_in_tmp: Path) -> None:
+    def attempt(number: int) -> bool:
+        try:
+            create("IT", f"Request {number}")
+        except ToolError:
+            return False
+        return True
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        assert sum(pool.map(attempt, range(20))) == 3
+    assert len(read_tickets(tickets_in_tmp)) == 3
+
+
+@pytest.mark.parametrize("content", ["{broken", "[]"])
+def test_unreadable_tickets_do_not_bypass_the_limit(tickets_in_tmp: Path, content: str) -> None:
+    tickets_in_tmp.parent.mkdir(parents=True)
+    tickets_in_tmp.write_text(content + "\n", encoding="utf-8")
+    with pytest.raises(ToolError, match="could not be saved"):
+        create("IT", "Laptop broken")
+    assert tickets_in_tmp.read_text("utf-8") == content + "\n"
+
+
+# ---------- dry run ----------
+
+
+def test_dry_run_shows_the_ticket_but_writes_nothing(
+    tickets_in_tmp: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DRY_RUN", "true")
+    preview = create_ticket(proposal(), "yes", "asha")
+    assert preview.model_dump() == {
+        "category": "IT", "summary": "Laptop will not start", "status": "dry run: not created"
+    }
+    assert not tickets_in_tmp.parent.exists()  # not even the folder
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("true", True), (" TRUE ", True), ("1", True), ("ture", True),
+     ("", False), ("false", False), ("False", False), ("0", False), ("no", False), ("off", False)],
+)
+def test_dry_run_values(monkeypatch: pytest.MonkeyPatch, value: str, expected: bool) -> None:
+    monkeypatch.setenv("DRY_RUN", value)
+    assert tools.is_dry_run() is expected
+
+
+def test_dry_run_makes_the_same_checks(
+    tickets_in_tmp: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for number in range(3):
+        create("IT", f"Request {number}")
+    before = tickets_in_tmp.read_bytes()
+    monkeypatch.setenv("DRY_RUN", "true")
+    with pytest.raises(ToolError, match="limit of 3"):
+        create_ticket(proposal(), "yes", "asha")
+    with pytest.raises(ToolError, match="not confirmed"):
+        create_ticket(proposal(), "ok", "ravi")
+    with pytest.raises(ToolError, match="no ticket waiting"):
+        create_ticket(None, "yes", "ravi")
+    assert tickets_in_tmp.read_bytes() == before
 
 
 def test_default_ticket_file(monkeypatch: pytest.MonkeyPatch) -> None:

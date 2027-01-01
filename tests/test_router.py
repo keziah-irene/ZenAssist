@@ -14,13 +14,16 @@ from app.intent_classifier import Intent, IntentResult
 from app.models import Answer, Citation, TicketArguments
 from app.retrieval import InvalidQueryError
 from app.router import (
+    ALLOWED_TOOLS,
     CLARIFY_REPLY,
     REFUSAL_REPLY,
     ROUTES,
     TICKET_DETAILS_REPLY,
     PolicyMatch,
     TicketDraft,
+    ToolNotAllowedError,
     route_message,
+    run_allowed_tool,
 )
 from app.structured_output import StructuredOutputError
 from app.ticket_confirmation import (
@@ -36,18 +39,20 @@ ANSWER = Answer(
     citations=[Citation(doc_id="POL-HR-001", section="1.1")],
     confidence="high",
 )
-STEPS = ("classify_intent", "answer_with_rag", "get_policy_owner", "create_ticket", "request_json")
+STEPS = ("classify_intent", "answer_with_rag", "request_json")
 
 
 @pytest.fixture
 def steps(monkeypatch: pytest.MonkeyPatch) -> dict[str, MagicMock]:
     """Spies on every step. The two tools still run; model calls are scripted."""
-    spies = {name: MagicMock(wraps=getattr(router, name)) for name in STEPS}
-    spies["classify_intent"] = MagicMock()
+    spies = {"classify_intent": MagicMock()}
     spies["request_json"] = MagicMock(return_value=None)
     spies["answer_with_rag"] = MagicMock(return_value=ANSWER)
-    for name, spy in spies.items():
-        monkeypatch.setattr(router, name, spy)
+    for name in STEPS:
+        monkeypatch.setattr(router, name, spies[name])
+    for name, tool in router.TOOLS.items():
+        spies[name] = MagicMock(wraps=tool)
+        monkeypatch.setitem(router.TOOLS, name, spies[name])
     return spies
 
 
@@ -128,6 +133,56 @@ def test_medium_confidence_follows_the_intent(steps: dict[str, MagicMock]) -> No
     assert route_message("Some message").intent is Intent.OUT_OF_SCOPE
 
 
+# ---------- tool allow-list ----------
+
+OWNER_TOOL, TICKET_TOOL = "get_policy_owner", "create_ticket"
+
+
+def test_allow_list_covers_every_intent() -> None:
+    assert dict(ALLOWED_TOOLS) == {
+        Intent.POLICY_QA: set(),
+        Intent.OWNER_LOOKUP: {OWNER_TOOL},
+        Intent.TICKET: {TICKET_TOOL},
+        Intent.OUT_OF_SCOPE: set(),
+        Intent.CLARIFY: set(),
+    }
+
+
+@pytest.mark.parametrize("intent", list(Intent))
+@pytest.mark.parametrize("tool", [OWNER_TOOL, TICKET_TOOL, "delete_policy"])
+def test_only_allowed_tools_run(
+    steps: dict[str, MagicMock], tickets_in_tmp: Path, intent: Intent, tool: str
+) -> None:
+    arguments = {OWNER_TOOL: ("POL-HR-001",), TICKET_TOOL: (PENDING, "yes", "asha")}
+    allowed = (intent, tool) in {(Intent.OWNER_LOOKUP, OWNER_TOOL), (Intent.TICKET, TICKET_TOOL)}
+    if allowed:
+        run_allowed_tool(intent, tool, *arguments[tool])
+        assert called(steps) == {tool}
+    else:
+        with pytest.raises(ToolNotAllowedError):
+            run_allowed_tool(intent, tool, *arguments.get(tool, ()))
+        assert called(steps) == set()
+        assert not tickets_in_tmp.exists()
+
+
+@pytest.mark.parametrize("intent", [i for i in Intent if i is not Intent.OWNER_LOOKUP])
+def test_a_path_cannot_use_a_tool_of_another_intent(
+    steps: dict[str, MagicMock], monkeypatch: pytest.MonkeyPatch, intent: Intent
+) -> None:
+    """Even if an intent is sent down the wrong path by mistake, its tool does not run."""
+    set_intent(steps, intent)
+    monkeypatch.setitem(ROUTES, intent, router.look_up_owner)
+    assert "not allowed" in route_message("Who owns POL-HR-001?").reply
+    steps[OWNER_TOOL].assert_not_called()
+
+
+def test_blocked_tool_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    with pytest.raises(ToolNotAllowedError):
+        run_allowed_tool(Intent.CLARIFY, TICKET_TOOL, PENDING, "yes", "asha")
+    assert "Tool blocked. intent=clarify tool=create_ticket" in caplog.text
+    assert PENDING.summary not in caplog.text
+
+
 # ---------- owner lookup ----------
 
 
@@ -182,6 +237,26 @@ def test_yes_creates_exactly_the_shown_ticket(
     assert saved["ticket_id"] in result.reply
     assert result.pending_ticket is None
     assert called(steps) == {"create_ticket"}
+
+
+def test_ticket_limit_applies_to_the_router(
+    steps: dict[str, MagicMock], tickets_in_tmp: Path
+) -> None:
+    results = [route_message("yes", PENDING, "asha") for _ in range(4)]
+    assert [result.ticket is not None for result in results] == [True, True, True, False]
+    assert "limit of 3 tickets per hour" in results[-1].reply
+    assert len(tickets_in_tmp.read_text("utf-8").splitlines()) == 3
+
+
+def test_dry_run_shows_the_ticket_without_creating_it(
+    steps: dict[str, MagicMock], tickets_in_tmp: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DRY_RUN", "true")
+    result = route_message("yes", PENDING)
+    assert result.reply.startswith("Dry run: I would create this IT ticket")
+    assert PENDING.summary in result.reply
+    assert (result.ticket, result.pending_ticket) == (None, None)
+    assert not tickets_in_tmp.exists()
 
 
 def test_no_cancels_the_ticket(steps: dict[str, MagicMock], tickets_in_tmp: Path) -> None:

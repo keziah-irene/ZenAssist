@@ -6,9 +6,12 @@
     out_of_scope  -> fixed polite refusal
     clarify       -> fixed clarifying question, also used if the classifier is unsure
 
-Claude never chooses or calls a tool here. A ticket is created only when the caller passes the
-draft from the previous result as `pending_ticket` and the user's reply is a clear yes. That
-reply is checked in code (app/ticket_confirmation.py), before classification. Any reply other than yes or no drops the
+Claude never chooses or calls a tool here. Every tool runs through run_allowed_tool(), which
+refuses any tool that ALLOWED_TOOLS does not list for the classified intent.
+
+A ticket is created only when the caller passes the draft from the previous result as
+`pending_ticket` and the user's reply is a clear yes. That reply is checked in code
+(app/ticket_confirmation.py), before classification. Any reply other than yes or no drops the
 draft and is routed as a new message.
 
 The router keeps no state: always replace the caller's draft with result.pending_ticket.
@@ -23,8 +26,10 @@ from __future__ import annotations
 import logging
 import re
 import uuid
-from collections.abc import Callable
-from typing import Literal
+from collections.abc import Callable, Mapping
+from functools import partial
+from types import MappingProxyType
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -35,8 +40,10 @@ from app.models import (
     MAX_TICKET_SUMMARY_LENGTH,
     MIN_TICKET_SUMMARY_LENGTH,
     Answer,
+    PolicyOwner,
     Ticket,
     TicketArguments,
+    TicketPreview,
 )
 from app.rag import PromptTemplateError, escape_delimiters
 from app.rag_answer import answer_with_rag
@@ -52,7 +59,14 @@ from app.ticket_confirmation import (
     format_proposal,
     read_confirmation,
 )
-from app.tools import ToolError, create_ticket, get_policy_owner
+from app.tools import (
+    DEFAULT_USER_ID,
+    DRY_RUN_NOTICE,
+    ToolError,
+    create_ticket,
+    get_policy_owner,
+    is_dry_run,
+)
 from loader import load_documents, load_policy_document
 
 logger = logging.getLogger(__name__)
@@ -114,10 +128,43 @@ class TicketDraft(BaseModel):
     )
 
 
+# ---------- Tool allow-list ----------
+
+ToolRunner = Callable[..., Any]  # run_allowed_tool() for one intent: (tool name, *arguments)
+
+TOOLS: dict[str, Callable[..., Any]] = {
+    "get_policy_owner": get_policy_owner,
+    "create_ticket": create_ticket,
+}
+# The only tools each intent may run. Read-only; an intent that is not listed may run none.
+ALLOWED_TOOLS: Mapping[Intent, frozenset[str]] = MappingProxyType(
+    {
+        Intent.POLICY_QA: frozenset(),  # RAG only
+        Intent.OWNER_LOOKUP: frozenset({"get_policy_owner"}),
+        Intent.TICKET: frozenset({"create_ticket"}),
+        Intent.OUT_OF_SCOPE: frozenset(),
+        Intent.CLARIFY: frozenset(),
+    }
+)
+
+
+class ToolNotAllowedError(ToolError):
+    """The intent may not use this tool. The tool was not run."""
+
+
+def run_allowed_tool(intent: Intent, name: str, *arguments: Any) -> Any:
+    """Run a tool if the intent may use it, else raise ToolNotAllowedError."""
+    if name not in ALLOWED_TOOLS.get(intent, frozenset()):
+        logger.error("Tool blocked. intent=%s tool=%s", intent, name)
+        raise ToolNotAllowedError("This action is not allowed for this type of request.")
+    return TOOLS[name](*arguments)
+
+
 # ---------- One function per path ----------
+# Each gets run_tool, which is tied to the classified intent: paths never call a tool directly.
 
 
-def answer_policy_question(message: str, request_id: str) -> RouteResult:
+def answer_policy_question(message: str, request_id: str, run_tool: ToolRunner) -> RouteResult:
     """policy_qa: the RAG pipeline, with its citations and abstention."""
     answer = answer_with_rag(message, question_id=request_id)
     return RouteResult(intent=Intent.POLICY_QA, reply=answer.answer, answer=answer)
@@ -142,10 +189,10 @@ def find_policy_ids(message: str, titles: dict[str, str], request_id: str) -> li
     return [doc_id for doc_id in titles if match and doc_id in match.doc_ids]
 
 
-def describe_owner(doc_id: str) -> str:
+def describe_owner(doc_id: str, run_tool: ToolRunner) -> str:
     """One sentence with the policy's owner and contact, or why they could not be found."""
     try:
-        policy = get_policy_owner(doc_id)
+        policy: PolicyOwner = run_tool("get_policy_owner", doc_id)
     except ToolError as exc:
         return str(exc)
     return (
@@ -154,7 +201,7 @@ def describe_owner(doc_id: str) -> str:
     )
 
 
-def look_up_owner(message: str, request_id: str) -> RouteResult:
+def look_up_owner(message: str, request_id: str, run_tool: ToolRunner) -> RouteResult:
     """owner_lookup: find which policy is meant, then call get_policy_owner."""
     try:
         titles = load_policy_titles()
@@ -162,7 +209,7 @@ def look_up_owner(message: str, request_id: str) -> RouteResult:
         return RouteResult(intent=Intent.OWNER_LOOKUP, reply=str(exc))
     doc_ids = find_policy_ids(message, titles, request_id)
     if doc_ids:
-        reply = "\n".join(describe_owner(doc_id) for doc_id in doc_ids)
+        reply = "\n".join(describe_owner(doc_id, run_tool) for doc_id in doc_ids)
     else:
         reply = f"I could not find that policy. The policies I know are: {', '.join(titles.values())}."
     return RouteResult(intent=Intent.OWNER_LOOKUP, reply=reply)
@@ -193,7 +240,7 @@ def ticket_intro(message: str, category: str) -> str:
     return "I can create this ticket:"
 
 
-def draft_ticket(message: str, request_id: str) -> RouteResult:
+def draft_ticket(message: str, request_id: str, run_tool: ToolRunner) -> RouteResult:
     """ticket, step 1: prepare the ticket and ask for confirmation. Creates nothing."""
     user_message = f"<question>\n{escape_delimiters(message)}\n</question>"
     draft = request_json(TicketDraft, TICKET_DRAFT_PROMPT, user_message, request_id)
@@ -204,28 +251,31 @@ def draft_ticket(message: str, request_id: str) -> RouteResult:
     return RouteResult(intent=Intent.TICKET, reply=reply, pending_ticket=pending)
 
 
-def create_confirmed_ticket(pending: TicketArguments, message: str) -> RouteResult:
+def create_confirmed_ticket(
+    pending: TicketArguments, message: str, user_id: str, run_tool: ToolRunner
+) -> RouteResult:
     """ticket, step 2: save the confirmed draft. If saving fails, the draft stays pending."""
     try:
-        ticket = create_ticket(pending, message)
+        ticket: Ticket | TicketPreview = run_tool("create_ticket", pending, message, user_id)
     except ToolError as exc:
         return RouteResult(
             intent=Intent.TICKET, reply=format_failed(exc), pending_ticket=pending
         )
-    return RouteResult(intent=Intent.TICKET, reply=format_created(ticket), ticket=ticket)
+    saved = None if isinstance(ticket, TicketPreview) else ticket  # a dry run saves nothing
+    return RouteResult(intent=Intent.TICKET, reply=format_created(ticket), ticket=saved)
 
 
-def refuse(message: str, request_id: str) -> RouteResult:
+def refuse(message: str, request_id: str, run_tool: ToolRunner) -> RouteResult:
     """out_of_scope: a fixed reply, without a model call."""
     return RouteResult(intent=Intent.OUT_OF_SCOPE, reply=REFUSAL_REPLY)
 
 
-def ask_to_clarify(message: str, request_id: str) -> RouteResult:
+def ask_to_clarify(message: str, request_id: str, run_tool: ToolRunner) -> RouteResult:
     """clarify: a fixed question, without a model call."""
     return RouteResult(intent=Intent.CLARIFY, reply=CLARIFY_REPLY)
 
 
-ROUTES: dict[Intent, Callable[[str, str], RouteResult]] = {
+ROUTES: dict[Intent, Callable[[str, str, ToolRunner], RouteResult]] = {
     Intent.POLICY_QA: answer_policy_question,
     Intent.OWNER_LOOKUP: look_up_owner,
     Intent.TICKET: draft_ticket,
@@ -237,7 +287,11 @@ ROUTES: dict[Intent, Callable[[str, str], RouteResult]] = {
 # ---------- Router ----------
 
 
-def route_message(message: str, pending_ticket: TicketArguments | None = None) -> RouteResult:
+def route_message(
+    message: str,
+    pending_ticket: TicketArguments | None = None,
+    user_id: str = DEFAULT_USER_ID,
+) -> RouteResult:
     """Reply to one message by the path for its intent.
 
     Raises InvalidQueryError for a blank or too long message, StructuredOutputError if a model
@@ -251,14 +305,16 @@ def route_message(message: str, pending_ticket: TicketArguments | None = None) -
         if confirmed is not None:
             logger.info("Ticket reply. request_id=%s confirmed=%s", request_id, confirmed)
             if confirmed:
-                return create_confirmed_ticket(pending_ticket, cleaned)
+                # Only the ticket path makes a draft, so its confirmation has the same intent.
+                run_tool = partial(run_allowed_tool, Intent.TICKET)
+                return create_confirmed_ticket(pending_ticket, cleaned, user_id, run_tool)
             return RouteResult(intent=Intent.TICKET, reply=TICKET_CANCELLED_REPLY)
 
     classified = classify_intent(cleaned)
     # Ask instead of acting on a guess.
     intent = Intent.CLARIFY if classified.confidence == "low" else classified.intent
     logger.info("Message routed. request_id=%s path=%s", request_id, intent)
-    result = ROUTES[intent](cleaned, request_id)
+    result = ROUTES[intent](cleaned, request_id, partial(run_allowed_tool, intent))
     if pending_ticket is not None:
         return result.model_copy(update={"reply": f"{DRAFT_DROPPED_NOTE}\n{result.reply}"})
     return result
@@ -267,6 +323,8 @@ def route_message(message: str, pending_ticket: TicketArguments | None = None) -
 def main() -> None:
     """Chat in the terminal. An empty line ends the conversation."""
     pending: TicketArguments | None = None
+    if is_dry_run():
+        print(DRY_RUN_NOTICE)
     while text := input("You: ").strip():
         try:
             result = route_message(text, pending)
