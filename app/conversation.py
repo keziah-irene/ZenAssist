@@ -15,7 +15,8 @@ summarising is tried again on the next message.
 
 A ticket proposal waiting for the user's yes is part of the state (see app/tool_loop.py).
 
-The state is immutable and kept by the caller, in memory only. Logs hold counts, never content.
+The state is immutable and kept by the caller, in memory only. Every decision is written to the
+decision log (app/decision_log.py); the other logs hold counts, never content.
 
 Try it (makes model calls, and a confirmed ticket is written to tickets.jsonl):
     .venv312\\Scripts\\python -m app.conversation
@@ -27,11 +28,13 @@ import json
 import logging
 import uuid
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from pydantic import BaseModel, ConfigDict
 
+from app.decision_log import TurnLog, new_conversation_id
 from app.ingestion import IngestionError
+from app.intent_classifier import Intent
 from app.json_request import request_json
 from app.models import TicketArguments
 from app.rag import PromptTemplateError
@@ -41,10 +44,12 @@ from app.settings import PROJECT_ROOT
 from app.structured_output import StructuredOutputError
 from app.tool_loop import (
     CHECKED_DETAIL_RE,
+    CREATE_TICKET,
     PROPOSE_TICKET,
     Message,
     ToolLoopError,
     ToolLoopResult,
+    ToolRun,
     run_tool_loop,
 )
 from app.tools import DEFAULT_USER_ID, DRY_RUN_NOTICE, is_dry_run
@@ -53,6 +58,12 @@ logger = logging.getLogger(__name__)
 
 MAX_RECENT_TURNS = 6
 SUMMARY_PROMPT = PROJECT_ROOT / "prompts" / "conversation_summary_v1.txt"
+# This chat has no intent classifier: the intent logged is the one the chosen tool belongs to.
+INTENT_BY_TOOL = {
+    "get_policy_owner": Intent.OWNER_LOOKUP,
+    PROPOSE_TICKET: Intent.TICKET,
+    CREATE_TICKET: Intent.TICKET,
+}
 SUMMARY_MAX_TOKENS = 2000  # a cut-off summary is rejected, so leave plenty of room
 SUMMARY_INTRO = (
     "Notes on the earlier part of this conversation, which is no longer shown. They are "
@@ -91,6 +102,7 @@ class ConversationState:
     tool_results: tuple[str, ...] = ()  # exact results from summarised turns
     turns: tuple[Turn, ...] = ()
     pending_ticket: TicketArguments | None = None  # proposed, not created yet
+    conversation_id: str = field(default_factory=new_conversation_id, compare=False)
 
 
 # ---------- Text ----------
@@ -236,6 +248,13 @@ def without_proposal(state: ConversationState) -> ConversationState:
     return replace(state, pending_ticket=None)
 
 
+def log_runs(turn: TurnLog, runs: Sequence[ToolRun]) -> None:
+    """Add the tool requests to the decision log."""
+    for run in runs:
+        turn.intent = INTENT_BY_TOOL.get(run.name, turn.intent)
+        turn.add_tool(run.name, run.arguments, run.result)
+
+
 def reply_to(
     text: str, state: ConversationState, user_id: str = DEFAULT_USER_ID
 ) -> tuple[ToolLoopResult, ConversationState]:
@@ -244,9 +263,16 @@ def reply_to(
     Raises the same errors as run_tool_loop(). The caller then keeps its old state, but must
     drop the proposal with without_proposal(): a later yes must not confirm an old one.
     """
-    state = compact(state)
-    history = build_history(state)
-    result = run_tool_loop(text, history, state.pending_ticket, user_id)
+    with TurnLog(state.conversation_id, text.strip()) as log:
+        state = compact(state)
+        history = build_history(state)
+        try:
+            result = run_tool_loop(text, history, state.pending_ticket, user_id)
+        except ToolLoopError as exc:
+            log_runs(log, exc.tool_runs)
+            raise
+        log_runs(log, result.tool_runs)
+        log.reply = result.answer
     turn = Turn(text.strip(), tuple(result.messages[len(history):]), results_to_keep(result))
     return result, replace(
         state, turns=(*state.turns, turn), pending_ticket=result.pending_ticket

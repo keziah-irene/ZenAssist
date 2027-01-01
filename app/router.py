@@ -15,7 +15,8 @@ A ticket is created only when the caller passes the draft from the previous resu
 draft and is routed as a new message.
 
 The router keeps no state: always replace the caller's draft with result.pending_ticket.
-Logs hold the path taken, never messages or replies.
+Every decision is written to the decision log (app/decision_log.py). The other logs hold the
+path taken, never messages or replies.
 
 Try it (makes model calls, and a confirmed ticket is written to tickets.jsonl):
     .venv312\\Scripts\\python -m app.router
@@ -27,12 +28,12 @@ import logging
 import re
 import uuid
 from collections.abc import Callable, Mapping
-from functools import partial
 from types import MappingProxyType
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.decision_log import TurnLog, new_conversation_id
 from app.ingestion import IngestionError
 from app.intent_classifier import Intent, classify_intent
 from app.json_request import check_message, request_json
@@ -59,6 +60,7 @@ from app.ticket_confirmation import (
     format_proposal,
     read_confirmation,
 )
+from app.ticket_request_limit import refuse_bulk_tickets
 from app.tools import (
     DEFAULT_USER_ID,
     DRY_RUN_NOTICE,
@@ -130,7 +132,7 @@ class TicketDraft(BaseModel):
 
 # ---------- Tool allow-list ----------
 
-ToolRunner = Callable[..., Any]  # run_allowed_tool() for one intent: (tool name, *arguments)
+ToolRunner = Callable[..., Any]  # run_allowed_tool() for one intent: (tool name, **arguments)
 
 TOOLS: dict[str, Callable[..., Any]] = {
     "get_policy_owner": get_policy_owner,
@@ -152,12 +154,28 @@ class ToolNotAllowedError(ToolError):
     """The intent may not use this tool. The tool was not run."""
 
 
-def run_allowed_tool(intent: Intent, name: str, *arguments: Any) -> Any:
+def run_allowed_tool(intent: Intent, name: str, **arguments: Any) -> Any:
     """Run a tool if the intent may use it, else raise ToolNotAllowedError."""
     if name not in ALLOWED_TOOLS.get(intent, frozenset()):
         logger.error("Tool blocked. intent=%s tool=%s", intent, name)
         raise ToolNotAllowedError("This action is not allowed for this type of request.")
-    return TOOLS[name](*arguments)
+    return TOOLS[name](**arguments)
+
+
+def logged_runner(intent: Intent, log: TurnLog) -> ToolRunner:
+    """run_allowed_tool() for one intent, with every request and result added to the log."""
+
+    def run(name: str, **arguments: Any) -> Any:
+        try:
+            result = run_allowed_tool(intent, name, **arguments)
+        except Exception as exc:
+            error = str(exc) if isinstance(exc, ToolError) else type(exc).__name__
+            log.add_tool(name, arguments, {"error": error})
+            raise
+        log.add_tool(name, arguments, result)
+        return result
+
+    return run
 
 
 # ---------- One function per path ----------
@@ -192,7 +210,7 @@ def find_policy_ids(message: str, titles: dict[str, str], request_id: str) -> li
 def describe_owner(doc_id: str, run_tool: ToolRunner) -> str:
     """One sentence with the policy's owner and contact, or why they could not be found."""
     try:
-        policy: PolicyOwner = run_tool("get_policy_owner", doc_id)
+        policy: PolicyOwner = run_tool("get_policy_owner", doc_id=doc_id)
     except ToolError as exc:
         return str(exc)
     return (
@@ -256,7 +274,9 @@ def create_confirmed_ticket(
 ) -> RouteResult:
     """ticket, step 2: save the confirmed draft. If saving fails, the draft stays pending."""
     try:
-        ticket: Ticket | TicketPreview = run_tool("create_ticket", pending, message, user_id)
+        ticket: Ticket | TicketPreview = run_tool(
+            "create_ticket", pending=pending, reply=message, user_id=user_id
+        )
     except ToolError as exc:
         return RouteResult(
             intent=Intent.TICKET, reply=format_failed(exc), pending_ticket=pending
@@ -291,30 +311,53 @@ def route_message(
     message: str,
     pending_ticket: TicketArguments | None = None,
     user_id: str = DEFAULT_USER_ID,
+    conversation_id: str | None = None,
 ) -> RouteResult:
-    """Reply to one message by the path for its intent.
+    """Reply to one message by the path for its intent, and log the decisions made.
+
+    Pass the same conversation_id for every message of a conversation, so it can be replayed.
 
     Raises InvalidQueryError for a blank or too long message, StructuredOutputError if a model
     call fails, PromptTemplateError if a prompt cannot be read, and IngestionError or
     RerankingError if the policies cannot be searched.
     """
     cleaned = check_message(message)
+    with TurnLog(conversation_id or new_conversation_id(), cleaned) as log:
+        result = choose_route(cleaned, pending_ticket, user_id, log)
+        log.reply = result.reply
+    return result
+
+
+def choose_route(
+    cleaned: str, pending_ticket: TicketArguments | None, user_id: str, log: TurnLog
+) -> RouteResult:
+    """Decide the intent, by the confirmation rule or the classifier, and run its path."""
     request_id = uuid.uuid4().hex[:8]
     if pending_ticket is not None:
         confirmed = read_confirmation(cleaned)
         if confirmed is not None:
+            # Only the ticket path makes a draft, so its confirmation has the same intent.
+            log.intent = Intent.TICKET
             logger.info("Ticket reply. request_id=%s confirmed=%s", request_id, confirmed)
             if confirmed:
-                # Only the ticket path makes a draft, so its confirmation has the same intent.
-                run_tool = partial(run_allowed_tool, Intent.TICKET)
+                run_tool = logged_runner(Intent.TICKET, log)
                 return create_confirmed_ticket(pending_ticket, cleaned, user_id, run_tool)
             return RouteResult(intent=Intent.TICKET, reply=TICKET_CANCELLED_REPLY)
+
+    refusal = refuse_bulk_tickets(cleaned)
+    if refusal is not None:
+        log.intent = Intent.TICKET
+        logger.info("Too many tickets requested. request_id=%s", request_id)
+        if pending_ticket is not None:
+            refusal = f"{DRAFT_DROPPED_NOTE}\n{refusal}"
+        return RouteResult(intent=Intent.TICKET, reply=refusal)
 
     classified = classify_intent(cleaned)
     # Ask instead of acting on a guess.
     intent = Intent.CLARIFY if classified.confidence == "low" else classified.intent
+    log.intent = intent
     logger.info("Message routed. request_id=%s path=%s", request_id, intent)
-    result = ROUTES[intent](cleaned, request_id, partial(run_allowed_tool, intent))
+    result = ROUTES[intent](cleaned, request_id, logged_runner(intent, log))
     if pending_ticket is not None:
         return result.model_copy(update={"reply": f"{DRAFT_DROPPED_NOTE}\n{result.reply}"})
     return result
@@ -323,11 +366,12 @@ def route_message(
 def main() -> None:
     """Chat in the terminal. An empty line ends the conversation."""
     pending: TicketArguments | None = None
+    conversation_id = new_conversation_id()
     if is_dry_run():
         print(DRY_RUN_NOTICE)
     while text := input("You: ").strip():
         try:
-            result = route_message(text, pending)
+            result = route_message(text, pending, conversation_id=conversation_id)
         except (
             InvalidQueryError, StructuredOutputError, PromptTemplateError, IngestionError,
             RerankingError,

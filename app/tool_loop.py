@@ -36,14 +36,15 @@ import re
 import time
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
 from app.cost_logger import log_model_call
-from app.models import MAX_QUESTION_LENGTH, PolicyOwnerArguments, TicketArguments
+from app.json_request import check_message
+from app.models import PolicyOwnerArguments, TicketArguments
 from app.rag import PromptTemplateError, assemble_context, escape_delimiters
 from app.rag_answer import is_relevant
 from app.retrieval import InvalidQueryError
@@ -64,6 +65,7 @@ from app.ticket_confirmation import (
     format_proposal,
     read_confirmation,
 )
+from app.ticket_request_limit import refuse_bulk_tickets
 from app.tools import (
     DEFAULT_USER_ID,
     TOOL_DEFINITIONS,
@@ -117,6 +119,7 @@ class ToolRun:
 
     name: str
     result: dict[str, Any]
+    arguments: Any = None  # for the decision log; the raw text if they were invalid
 
     @property
     def failed(self) -> bool:
@@ -218,9 +221,7 @@ def find_context(text: str) -> str:
 
 def user_message(text: str) -> Message:
     """The user's message with its policy context. Raises InvalidQueryError if unusable."""
-    cleaned = text.strip()
-    if not cleaned or len(cleaned) > MAX_QUESTION_LENGTH:
-        raise InvalidQueryError(f"The message must be 1 to {MAX_QUESTION_LENGTH} characters.")
+    cleaned = check_message(text)
     content = build_user_message(escape_delimiters(cleaned), find_context(cleaned))
     return {"role": "user", "content": content}
 
@@ -292,7 +293,8 @@ def answer_confirmation(
         except ToolError as exc:
             answer, run = format_failed(exc), ToolRun(CREATE_TICKET, {"error": str(exc)})
             still_pending = pending
-        runs = (run,)
+        arguments = {"pending": pending.model_dump(), "reply": text, "user_id": user_id}
+        runs = (replace(run, arguments=arguments),)
         record = escape_delimiters(json.dumps(run.result, ensure_ascii=False))
         content += f"\n\n<ticket_result>\n{record}\n</ticket_result>"
     else:
@@ -349,6 +351,15 @@ def run_tool_loop(
         if confirmation is not None:
             return confirmation
 
+    refusal = refuse_bulk_tickets(check_message(text))
+    if refusal is not None:
+        logger.info("Too many tickets requested.")
+        if pending_ticket is not None:
+            refusal = f"{DRAFT_DROPPED_NOTE}\n{refusal}"
+        question = f"<question>\n{escape_delimiters(text.strip())}\n</question>"
+        new = [{"role": "user", "content": question}, {"role": "assistant", "content": refusal}]
+        return ToolLoopResult(refusal, (), [*history, *new])
+
     request_id = uuid.uuid4().hex[:8]
     proposed: TicketArguments | None = None
     system: Message = {"role": "system", "content": load_system_prompt()}
@@ -399,7 +410,8 @@ def run_tool_loop(
                 run = run_tool(call.name, item)
             if isinstance(item, TicketArguments) and not run.failed:
                 proposed = item
-            runs.append(run)
+            arguments = item.model_dump() if isinstance(item, BaseModel) else call.arguments
+            runs.append(replace(run, arguments=arguments))
             messages.append(tool_result_message(call, run))
 
     raise ToolLoopError("Claude kept asking for tools instead of answering.", runs)

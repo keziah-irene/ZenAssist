@@ -86,7 +86,7 @@ def test_owner_lookup_uses_get_policy_owner(steps: dict[str, MagicMock]) -> None
     assert result.intent is Intent.OWNER_LOOKUP
     assert "Finance Operations" in result.reply
     assert "finance-ops@zencorp.example" in result.reply
-    steps["get_policy_owner"].assert_called_once_with("POL-FIN-001")
+    steps["get_policy_owner"].assert_called_once_with(doc_id="POL-FIN-001")
     assert called(steps) == {"classify_intent", "request_json", "get_policy_owner"}
 
 
@@ -153,14 +153,17 @@ def test_allow_list_covers_every_intent() -> None:
 def test_only_allowed_tools_run(
     steps: dict[str, MagicMock], tickets_in_tmp: Path, intent: Intent, tool: str
 ) -> None:
-    arguments = {OWNER_TOOL: ("POL-HR-001",), TICKET_TOOL: (PENDING, "yes", "asha")}
+    arguments = {
+        OWNER_TOOL: {"doc_id": "POL-HR-001"},
+        TICKET_TOOL: {"pending": PENDING, "reply": "yes", "user_id": "asha"},
+    }
     allowed = (intent, tool) in {(Intent.OWNER_LOOKUP, OWNER_TOOL), (Intent.TICKET, TICKET_TOOL)}
     if allowed:
-        run_allowed_tool(intent, tool, *arguments[tool])
+        run_allowed_tool(intent, tool, **arguments[tool])
         assert called(steps) == {tool}
     else:
         with pytest.raises(ToolNotAllowedError):
-            run_allowed_tool(intent, tool, *arguments.get(tool, ()))
+            run_allowed_tool(intent, tool, **arguments.get(tool, {}))
         assert called(steps) == set()
         assert not tickets_in_tmp.exists()
 
@@ -178,7 +181,7 @@ def test_a_path_cannot_use_a_tool_of_another_intent(
 
 def test_blocked_tool_is_logged(caplog: pytest.LogCaptureFixture) -> None:
     with pytest.raises(ToolNotAllowedError):
-        run_allowed_tool(Intent.CLARIFY, TICKET_TOOL, PENDING, "yes", "asha")
+        run_allowed_tool(Intent.CLARIFY, TICKET_TOOL, pending=PENDING, reply="yes")
     assert "Tool blocked. intent=clarify tool=create_ticket" in caplog.text
     assert PENDING.summary not in caplog.text
 
@@ -189,7 +192,7 @@ def test_blocked_tool_is_logged(caplog: pytest.LogCaptureFixture) -> None:
 def test_policy_id_in_the_message_needs_no_matching(steps: dict[str, MagicMock]) -> None:
     set_intent(steps, Intent.OWNER_LOOKUP)
     result = route_message("Who owns pol-hr-001 and POL-SEC-001, and again POL-HR-001?")
-    assert [call.args[0] for call in steps["get_policy_owner"].call_args_list] == [
+    assert [call.kwargs["doc_id"] for call in steps["get_policy_owner"].call_args_list] == [
         "POL-HR-001", "POL-SEC-001",
     ]
     assert "hr-ops@zencorp.example" in result.reply
