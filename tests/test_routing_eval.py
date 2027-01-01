@@ -3,17 +3,16 @@
 from __future__ import annotations
 
 import json
+import sys
 from collections import Counter
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 
-from app import json_request, router
-from app.intent_classifier import Intent
-from app.router import CLARIFY_REPLY, RouteResult
-from claude_client import ModelResponse
-from eval.routing_eval import (
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "eval"))
+
+from routing_eval import (
     Case,
     Outcome,
     build_report,
@@ -22,6 +21,11 @@ from eval.routing_eval import (
     load_cases,
     run_all,
 )
+
+from app import json_request, router
+from app.intent_classifier import Intent
+from app.router import CLARIFY_REPLY, RouteResult
+from claude_client import ModelResponse
 
 CASES = load_cases()
 
