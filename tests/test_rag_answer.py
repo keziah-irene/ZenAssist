@@ -13,6 +13,7 @@ from app import structured_output as so
 from app.models import Answer, Citation
 from app.rag import build_prompt
 from app.rag_answer import (
+    ANSWER_MAX_TOKENS,
     MIN_RETRIEVAL_SCORE,
     answer_with_rag,
     build_citations,
@@ -80,6 +81,7 @@ def test_answer_matches_expected_output_format() -> None:
 
 def test_model_gets_prompt_v2_and_json_format() -> None:
     _, mock = generate(draft())
+    assert mock.call_args.kwargs["max_tokens"] == ANSWER_MAX_TOKENS
 
     assert mock.call_args.args[0] == build_prompt(QUESTION, CHUNKS)
     system = mock.call_args.kwargs["system_prompt"]

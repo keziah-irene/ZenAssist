@@ -89,7 +89,7 @@ def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def fake_model(prompts: list[str]) -> Any:
     """Stands in for the model call: names the owner if shown, hedges if rule 7 is there."""
 
-    def request(prompt: str, *_: object) -> Answer:
+    def request(prompt: str, *_: object, **__: object) -> Answer:
         prompts.append(prompt)
         context = prompt.rsplit("<context>", 1)[1]
         owner = fc.re.search(r"Owner: (.*?)\.", context)
@@ -127,10 +127,10 @@ def test_outage_keeps_progress_and_writes_no_report(
     prompts: list[str] = []
     model = fake_model(prompts)
 
-    def failing(*args: Any) -> Answer:
+    def failing(*args: Any, **kwargs: Any) -> Answer:
         if len(prompts) == 5:
             raise StructuredOutputError("x") from ClaudeClientError("credits", status_code=402)
-        answer: Answer = model(*args)
+        answer: Answer = model(*args, **kwargs)
         return answer
 
     monkeypatch.setattr(fc.rag_answer, "request_validated_answer", failing)

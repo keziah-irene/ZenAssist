@@ -48,10 +48,37 @@ The two causes found were "Retrieval missed it" (Q14) and "Policy ambiguous" (Q7
 
 - Measured by `eval/fix_comparison.py` with `anthropic/claude-haiku-5.5`, one run per question, and 5 runs of Q7 for the prompt rule. The prompt rule is measured with the retrieval fix already in place. All answers are in `docs/fix_comparison.md`.
 - The other 18 development questions passed before and after (18 of 18).
-- **Q7 is only partly fixed.** All 5 new answers still begin "Yes, for domestic flights", so they fail the check. All 5 now add that the policy does not say whether the rule covers international flights. None of the 5 earlier answers put it that way: 2 said other flights are not covered, and 3 did not mention them.
+- **Q7 still fails the original check,** because all 5 new answers begin "Yes, for domestic flights". Such answers are now accepted; see "Decision on Q7". All 5 now add that the policy does not say whether the rule covers international flights. None of the 5 earlier answers put it that way: 2 said other flights are not covered, and 3 did not mention them.
 - Regression tests for Q14 and Q7: `tests/test_failure_regressions.py`. Faithfulness before and after: `docs/faithfulness_before_after.md`.
 - Neither fix supplies the contact email expected for Q14, because it is in no policy file.
-- Rule 7 only makes the answer say what is unclear. Only the policy owner can settle what POL-FIN-001 2.1 covers.
+- Rule 7 only makes the answer say what is unclear. It does not settle what POL-FIN-001 2.1 covers.
+
+## Decision on Q7 (2027-01-01)
+
+**Accepted as a documented limitation of the policy.** Suggested by AI, agreed by Keziah Irene. The model does not give the accepted answer every time; see "Live checks of Q7".
+
+- **Why:** POL-FIN-001 2.1 does not mention international flights. The policies are synthetic and have no real owner to ask, so any firm answer about international flights would be a guess.
+- **Accepted answer:** gives the manager approval rule and says that the policy does not specify international flights.
+- **What changed:** only the rule for accepting the answer. The model, prompt and policy are the same, and the scores above still use the original check.
+- **Not done:** no international flight rule was added to the policy, because that would invent a rule to make a test pass.
+- **In a real company:** Finance Operations, the policy owner, would be asked to clarify the clause.
+
+## Live checks of Q7 (2027-01-01)
+
+All with `anthropic/claude-haiku-5.5`. "Correct" means that the answer gives the approval rule and says that other flights are not specified, judged by reading the answers. Read by AI; the 30 answers with the 1,000 limit were also checked by Keziah Irene, 2027-01-01.
+
+| Prompt | Output token limit | Correct | Automatic check at the time |
+|---|---|---|---|
+| v3, one run by Keziah Irene | 500, then 1,000 on retry | 0 of 1 | 0 of 1 |
+| v3 | 500 | 8 of 10 | 8 of 10 |
+| v3 | 1,000 | 10 of 10 | 9 of 10 |
+| v4 | 1,000 | 20 of 20 | 17 of 20 |
+
+- **Problem:** the 3 wrong answers gave the rule but did not say that international flights are not specified. In one of them, the first reply was cut off at 500 tokens.
+- **Token limit raised to 1,000** (`ANSWER_MAX_TOKENS` in `app/rag_answer.py`). Replies are short but sometimes use 250 or more extra output tokens, probably hidden reasoning. One reply in the last run used 510, which the old limit would have cut off.
+- **Prompt v4 not adopted.** `prompts/answer_v4.txt` adds rule 8 and an example. It missed the rule set before the run: 17 of 20 on Q7 (19 needed), and 17 of 18 development questions (18 with v3), because Q2 gained a sentence about other types of leave. Read by meaning, v4 is not shown to be better than v3 with the same limit. All answers: `docs/answer_v4_results.md`.
+- **Check corrected afterwards:** it had rejected 4 correct answers for wording such as "other types of flights". The recorded scores were not changed.
+- **Still open:** 10 of 10 is a small sample, and the difference from 8 of 10 can be chance. ZenAssist may still leave out the gap sometimes.
 
 ## Rerun after the fixes
 
