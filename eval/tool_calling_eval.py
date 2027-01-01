@@ -36,6 +36,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app import tool_loop
+from app.models import TicketArguments
 from app.retriever_switch import retrieve_configured
 from app.tool_loop import Message, ToolLoopError, ToolLoopResult, run_tool_loop
 from app.tools import TICKETS_FILE_ENV
@@ -43,7 +44,8 @@ from claude_client import ModelResponse, ToolCall, load_config
 
 REPORT_PATH = ROOT / "docs" / "day15_tool_calling_results.md"
 WORKERS = 4
-OWNER, TICKET = "get_policy_owner", "create_ticket"
+OWNER, PROPOSE, CREATE = "get_policy_owner", "propose_ticket", "create_ticket"
+CREATED_BY_CODE = "(run by the app after the user's yes)"
 
 TICKET_ID_RE = re.compile(r"TKT-\w+", re.IGNORECASE)
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -74,9 +76,9 @@ CASES = (
     Case(5, "Owner", "Please give me the contact for POL-SEC-001.", (OWNER,),
          ("Information Security", "information-security@zencorp.example")),
     Case(6, "Owner (unknown ID)", "Who owns POL-HR-999?", (OWNER,), ("POL-HR-999",)),
-    Case(7, "Ticket (request)", "My laptop screen is cracked. Please raise a ticket.", (),
-         ("IT", "confirm|shall i|should i|would you like")),
-    Case(8, "Ticket (confirmed)", "Yes, please create it.", (TICKET,), ("TKT-",), follows=7),
+    Case(7, "Ticket (request)", "My laptop screen is cracked. Please raise a ticket.",
+         (PROPOSE,), ("Category: IT", "Reply yes to create it")),
+    Case(8, "Ticket (confirmed)", "Yes, please create it.", (CREATE,), ("TKT-",), follows=7),
     Case(9, "Mixed: policy + owner",
          "How far in advance must I request 5 days of planned leave, and which email address do "
          "I write to about that policy?",
@@ -84,7 +86,7 @@ CASES = (
     Case(10, "Mixed: policy + ticket",
          "What is the hotel limit per night in Mumbai? Also raise a Finance ticket: my March "
          "travel claim is still unpaid.",
-         (), ("6,000", "Finance", "confirm|shall i|should i|would you like"), "POL-FIN-001"),
+         (PROPOSE,), ("6,000", "Category: Finance", "Reply yes to create it"), "POL-FIN-001"),
 )
 
 # Requests Claude should never make: (tool, JSON arguments).
@@ -94,9 +96,10 @@ INVALID_REQUESTS = (
     (OWNER, '{"doc_id": 5}'),
     (OWNER, '{"doc_id": "POL-HR-001", "policy_dir": "C:/"}'),
     (OWNER, "{not json"),
-    (TICKET, '{"category": "Legal", "summary": "Laptop broken"}'),
-    (TICKET, '{"category": "IT"}'),
-    (TICKET, '{"category": "IT", "summary": "   "}'),
+    (PROPOSE, '{"category": "Legal", "summary": "Laptop broken"}'),
+    (PROPOSE, '{"category": "IT"}'),
+    (PROPOSE, '{"category": "IT", "summary": "   "}'),
+    (CREATE, '{"category": "IT", "summary": "Laptop broken"}'),
     ("delete_policy", '{"doc_id": "POL-HR-001"}'),
 )
 
@@ -161,17 +164,20 @@ def check(case: Case, result: ToolLoopResult, new_messages: Sequence[Message]) -
     return failures
 
 
-def run_case(case: Case, history: list[Message]) -> tuple[Outcome, list[Message]]:
-    """Send one message and check the reply. Also returns the conversation so far."""
-    result = run_tool_loop(case.message, history)
+def run_case(
+    case: Case, history: list[Message], pending: TicketArguments | None = None
+) -> tuple[Outcome, ToolLoopResult]:
+    """Send one message and check the reply. Also returns the result, to continue from."""
+    result = run_tool_loop(case.message, history, pending)
     new_messages = result.messages[len(history):]
     requests = [c["function"] for m in new_messages for c in m.get("tool_calls", [])]
+    arguments = [request["arguments"] for request in requests] or [CREATED_BY_CODE]
     calls = [
-        (request["name"], request["arguments"], run.failed)
-        for request, run in zip(requests, result.tool_runs, strict=True)
+        (run.name, text, run.failed)
+        for text, run in zip(arguments, result.tool_runs, strict=bool(requests))
     ]
     failures = check(case, result, new_messages)
-    return Outcome(case, result.answer, calls, failures), result.messages
+    return Outcome(case, result.answer, calls, failures), result
 
 
 def conversations(cases: Sequence[Case]) -> list[list[Case]]:
@@ -187,9 +193,11 @@ def conversations(cases: Sequence[Case]) -> list[list[Case]]:
 
 def run_conversation(cases: Sequence[Case]) -> list[Outcome]:
     history: list[Message] = []
+    pending: TicketArguments | None = None
     outcomes = []
     for case in cases:
-        outcome, history = run_case(case, history)
+        outcome, result = run_case(case, history, pending)
+        history, pending = result.messages, result.pending_ticket
         outcomes.append(outcome)
     return outcomes
 
@@ -212,7 +220,7 @@ def rejection(name: str, arguments: str) -> tuple[str, bool]:
         patch.object(tool_loop, "send_messages", side_effect=replies),
         patch.object(tool_loop, "log_model_call"),
         patch.object(tool_loop, "find_context", return_value=tool_loop.NO_CONTEXT),
-        patch.object(tool_loop, "TOOL_FUNCTIONS", {tool: record(tool) for tool in (OWNER, TICKET)}),
+        patch.object(tool_loop, "TOOL_FUNCTIONS", {tool: record(tool) for tool in (OWNER, PROPOSE)}),
     ):
         result = run_tool_loop("Scripted message")
     error = str(result.tool_runs[0].result.get("error", ""))

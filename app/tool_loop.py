@@ -6,7 +6,7 @@
         -> final answer
 
 Policy text relevant to the message is sent with it, so Claude can answer policy questions
-and find policy IDs. The tools are in app/tools.py, the rules in prompts/tool_assistant_v1.txt.
+and find policy IDs. The tools are in app/tools.py, the rules in prompts/tool_assistant_v2.txt.
 
 Arguments are validated with the Pydantic models in TOOL_ARGUMENTS. Every request in a reply
 is checked before any of them runs; a rejected one is reported to Claude and never runs.
@@ -15,13 +15,17 @@ Any tool failure is returned to Claude as {"error": ...}, so it can explain the 
 an answer is returned, code checks that its ticket IDs and email addresses really came from
 the conversation. Claude gets one chance to correct them, then a fixed reply is used.
 
-To continue a conversation (e.g. to confirm a ticket), pass the previous result's messages as
-`history`. The prompt tells Claude to ask before creating a ticket; code does not enforce it.
+To continue a conversation, pass the earlier messages as `history`. app/conversation.py does
+this, and keeps that history short.
+
+Tickets take two steps. Claude can only propose one: the proposal is returned as
+result.pending_ticket, and code shows it to the user exactly as stored. The caller passes it
+back with the next message. Code creates the ticket if that message is a clear yes, without
+asking Claude. Any other message drops the proposal, so a later yes cannot confirm it.
 
 Logs hold tool names and outcomes, never messages, arguments or results.
 
-Try it (makes model calls, and create_ticket writes to tickets.jsonl):
-    .venv312\\Scripts\\python -m app.tool_loop
+To chat in the terminal, run app/conversation.py.
 """
 
 from __future__ import annotations
@@ -39,11 +43,9 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from app.cost_logger import log_model_call
-from app.ingestion import IngestionError
 from app.models import MAX_QUESTION_LENGTH, PolicyOwnerArguments, TicketArguments
 from app.rag import PromptTemplateError, assemble_context, escape_delimiters
 from app.rag_answer import is_relevant
-from app.reranking import RerankingError
 from app.retrieval import InvalidQueryError
 from app.retriever_switch import retrieve_configured
 from app.settings import PROJECT_ROOT
@@ -54,12 +56,27 @@ from app.structured_output import (
     check_response,
     describe_validation_error,
 )
-from app.tools import TOOL_DEFINITIONS, ToolError, create_ticket, get_policy_owner
+from app.ticket_confirmation import (
+    DRAFT_DROPPED_NOTE,
+    TICKET_CANCELLED_REPLY,
+    format_created,
+    format_failed,
+    format_proposal,
+    read_confirmation,
+)
+from app.tools import (
+    TOOL_DEFINITIONS,
+    ToolError,
+    create_ticket,
+    get_policy_owner,
+    propose_ticket,
+)
 from claude_client import ClaudeClientError, ModelResponse, ToolCall, send_messages
 
 logger = logging.getLogger(__name__)
 
-PROMPT_PATH = PROJECT_ROOT / "prompts" / "tool_assistant_v1.txt"
+PROMPT_PATH = PROJECT_ROOT / "prompts" / "tool_assistant_v2.txt"
+MAX_TOKENS = 1000  # includes Claude's thinking; a cut-off reply is an error
 MAX_TOOL_ROUNDS = 5  # then Claude must answer in text, so the loop always ends
 UNEXPECTED_ERROR = "The tool failed unexpectedly, so its result is not known."
 # Details that only a tool, the policy text or the user can supply: ticket IDs and emails.
@@ -72,13 +89,21 @@ CORRECTION = (
 UNRELIABLE_ANSWER = "Sorry, I could not give a reliable answer to this. Please try again."
 NO_CONTEXT = "(No relevant policy text was found for this message.)"
 
+PROPOSE_TICKET = "propose_ticket"  # the tool Claude has
+CREATE_TICKET = "create_ticket"  # run by code only, after a yes
+SECOND_PROPOSAL_ERROR = (
+    "Only one ticket can wait for confirmation. This one was not stored: propose it again after "
+    "the user has answered the first."
+)
+
+# What Claude can call. Nothing here may write.
 TOOL_FUNCTIONS: dict[str, Callable[..., BaseModel]] = {
     "get_policy_owner": get_policy_owner,
-    "create_ticket": create_ticket,
+    PROPOSE_TICKET: propose_ticket,
 }
 TOOL_ARGUMENTS: dict[str, type[BaseModel]] = {
     "get_policy_owner": PolicyOwnerArguments,
-    "create_ticket": TicketArguments,
+    PROPOSE_TICKET: TicketArguments,
 }
 
 Message = dict[str, Any]
@@ -103,10 +128,11 @@ class ToolLoopResult:
     answer: str
     tool_runs: tuple[ToolRun, ...]
     messages: list[Message]  # without the system prompt; pass as `history` to continue
+    pending_ticket: TicketArguments | None = None  # pass with the next message
 
 
 class ToolLoopError(Exception):
-    """The loop could not finish. tool_runs lists earlier requests, e.g. a saved ticket."""
+    """The loop could not finish. tool_runs lists the earlier requests."""
 
     def __init__(self, message: str, tool_runs: Sequence[ToolRun] = ()) -> None:
         super().__init__(message)
@@ -240,12 +266,40 @@ def has_invented_details(answer: str, messages: Sequence[Message]) -> bool:
     return any(detail.casefold() not in known for detail in CHECKED_DETAIL_RE.findall(answer))
 
 
-def safe_answer(runs: Sequence[ToolRun]) -> str:
-    """Fixed reply for an unreliable answer. It still reports any ticket that was saved."""
-    saved = [run.result["ticket_id"] for run in runs if "ticket_id" in run.result]
-    if not saved:
-        return UNRELIABLE_ANSWER
-    return f"Your ticket was created: {', '.join(saved)}. I could not give a reliable answer to the rest."
+# ---------- Ticket confirmation ----------
+
+
+def answer_confirmation(
+    text: str, history: Sequence[Message], pending: TicketArguments
+) -> ToolLoopResult | None:
+    """Create or cancel the proposed ticket, without a model call.
+
+    None if the message is not a clear yes or no. If saving fails, the proposal stays pending.
+    The result is added to the user's message, so Claude can refer to the ticket later.
+    """
+    confirmed = read_confirmation(text)
+    if confirmed is None:
+        return None
+    runs: tuple[ToolRun, ...] = ()
+    still_pending = None
+    content = f"<question>\n{escape_delimiters(text.strip())}\n</question>"
+    if confirmed:
+        try:
+            ticket = create_ticket(pending, text)
+            answer, run = format_created(ticket), ToolRun(CREATE_TICKET, ticket.model_dump())
+        except ToolError as exc:
+            answer, run = format_failed(exc), ToolRun(CREATE_TICKET, {"error": str(exc)})
+            still_pending = pending
+        runs = (run,)
+        record = escape_delimiters(json.dumps(run.result, ensure_ascii=False))
+        content += f"\n\n<ticket_result>\n{record}\n</ticket_result>"
+    else:
+        answer = TICKET_CANCELLED_REPLY
+    logger.info("Ticket reply. confirmed=%s created=%s", confirmed, confirmed and not still_pending)
+    messages = [
+        *history, {"role": "user", "content": content}, {"role": "assistant", "content": answer}
+    ]
+    return ToolLoopResult(answer, runs, messages, still_pending)
 
 
 # ---------- Loop ----------
@@ -254,7 +308,9 @@ def safe_answer(runs: Sequence[ToolRun]) -> str:
 def call_claude(messages: list[Message], tool_choice: str, request_id: str) -> ModelResponse:
     """Send the conversation and the tools, log the usage, and check the reply is usable."""
     started = time.perf_counter()
-    response = send_messages(messages, tools=TOOL_DEFINITIONS, tool_choice=tool_choice)
+    response = send_messages(
+        messages, tools=TOOL_DEFINITIONS, tool_choice=tool_choice, max_tokens=MAX_TOKENS
+    )
     log_model_call(
         request_id=request_id,
         model=response.model,
@@ -270,13 +326,26 @@ def call_claude(messages: list[Message], tool_choice: str, request_id: str) -> M
     return response
 
 
-def run_tool_loop(text: str, history: Sequence[Message] = ()) -> ToolLoopResult:
+def run_tool_loop(
+    text: str,
+    history: Sequence[Message] = (),
+    pending_ticket: TicketArguments | None = None,
+) -> ToolLoopResult:
     """Answer the user's message, running any tools Claude asks for.
+
+    `pending_ticket` is the previous result's. A yes creates it; anything else does not.
+    Always replace the stored one with the new result's, and drop it if this raises.
 
     Raises InvalidQueryError for an unusable message, PromptTemplateError or a retrieval
     error if the prompt or policies cannot be read, and ToolLoopError if a model call fails.
     """
+    if pending_ticket is not None:
+        confirmation = answer_confirmation(text, history, pending_ticket)
+        if confirmation is not None:
+            return confirmation
+
     request_id = uuid.uuid4().hex[:8]
+    proposed: TicketArguments | None = None
     system: Message = {"role": "system", "content": load_system_prompt()}
     messages = [*history, user_message(text)]
     runs: list[ToolRun] = []
@@ -300,10 +369,14 @@ def run_tool_loop(text: str, history: Sequence[Message] = ()) -> ToolLoopResult:
                         {"role": "user", "content": CORRECTION},
                     ]
                     continue
-                answer = safe_answer(runs)
+                answer = UNRELIABLE_ANSWER
+            if pending_ticket is not None:
+                answer = f"{DRAFT_DROPPED_NOTE}\n{answer}"
+            if proposed is not None:
+                answer = f"{answer}\n\n{format_proposal(proposed)}"
             messages.append({"role": "assistant", "content": answer})
             logger.info("Tool loop finished. request_id=%s tools_run=%d", request_id, len(runs))
-            return ToolLoopResult(answer, tuple(runs), messages)
+            return ToolLoopResult(answer, tuple(runs), messages, proposed)
         if tool_choice == "none":
             break
         correction = []
@@ -311,30 +384,15 @@ def run_tool_loop(text: str, history: Sequence[Message] = ()) -> ToolLoopResult:
         # Check every request before running any, so nothing runs ahead of a rejection.
         checked = [(call, check_request(call)) for call in response.tool_calls]
         for call, item in checked:
-            run = item if isinstance(item, ToolRun) else run_tool(call.name, item)
+            if isinstance(item, ToolRun):
+                run = item
+            elif call.name == PROPOSE_TICKET and proposed is not None:
+                run = ToolRun(call.name, {"error": SECOND_PROPOSAL_ERROR})
+            else:
+                run = run_tool(call.name, item)
+            if isinstance(item, TicketArguments) and not run.failed:
+                proposed = item
             runs.append(run)
             messages.append(tool_result_message(call, run))
 
     raise ToolLoopError("Claude kept asking for tools instead of answering.", runs)
-
-
-def main() -> None:
-    """Chat in the terminal. An empty line ends the conversation."""
-    history: list[Message] = []
-    while text := input("You: ").strip():
-        try:
-            result = run_tool_loop(text, history)
-        except ToolLoopError as exc:
-            print(f"Error: {exc} Tool results so far: {[run.result for run in exc.tool_runs]}")
-            continue
-        except (InvalidQueryError, IngestionError, PromptTemplateError, RerankingError) as exc:
-            print(f"Error: {exc}")
-            continue
-        history = result.messages
-        for run in result.tool_runs:
-            print(f"[tool: {run.name}{' - failed' if run.failed else ''}]")
-        print(f"ZenAssist: {result.answer}")
-
-
-if __name__ == "__main__":
-    main()

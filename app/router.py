@@ -8,7 +8,7 @@
 
 Claude never chooses or calls a tool here. A ticket is created only when the caller passes the
 draft from the previous result as `pending_ticket` and the user's reply is a clear yes. That
-reply is checked in code, before classification. Any reply other than yes or no drops the
+reply is checked in code (app/ticket_confirmation.py), before classification. Any reply other than yes or no drops the
 draft and is routed as a new message.
 
 The router keeps no state: always replace the caller's draft with result.pending_ticket.
@@ -44,6 +44,14 @@ from app.reranking import RerankingError
 from app.retrieval import InvalidQueryError
 from app.settings import DEFAULT_POLICY_DIR, PROJECT_ROOT
 from app.structured_output import StructuredOutputError, build_user_message
+from app.ticket_confirmation import (
+    DRAFT_DROPPED_NOTE,
+    TICKET_CANCELLED_REPLY,
+    format_created,
+    format_failed,
+    format_proposal,
+    read_confirmation,
+)
 from app.tools import ToolError, create_ticket, get_policy_owner
 from loader import load_documents, load_policy_document
 
@@ -73,18 +81,6 @@ TICKET_DETAILS_REPLY = (
     "What should the ticket be about? Please describe it in one message, for example: "
     '"Raise a ticket: my mouse is not working."'
 )
-TICKET_CANCELLED_REPLY = "OK, I have not created the ticket."
-DRAFT_DROPPED_NOTE = "(Your earlier ticket was not created, because you did not confirm it.)"
-
-# The whole reply must consist of these phrases, so "yes, but change it to HR" is not a yes.
-_YES = (
-    r"(?:yes|yeah|yep|ok|okay|sure|confirm|confirmed|correct|go ahead|do it"
-    r"|(?:create|raise) (?:it|the ticket|this ticket))"
-)
-_NO = r"(?:no|nope|cancel|cancel it|stop|don t|do not|don t create it|do not create it|never ?mind)"
-_POLITE = r"(?:please|thanks|thank you)"
-YES_RE = re.compile(rf"(?:{_POLITE} )?{_YES}(?: (?:{_YES}|{_POLITE}))*")
-NO_RE = re.compile(rf"{_NO}(?: (?:{_NO}|{_POLITE}))*")
 
 
 class RouteResult(BaseModel):
@@ -204,23 +200,19 @@ def draft_ticket(message: str, request_id: str) -> RouteResult:
     if draft is None or draft.summary is None:
         return RouteResult(intent=Intent.TICKET, reply=TICKET_DETAILS_REPLY)
     pending = TicketArguments(category=draft.category, summary=draft.summary)
-    reply = (
-        f"{ticket_intro(message, pending.category)}\n"
-        f"Category: {pending.category}\nSummary: {pending.summary}\n"
-        "Reply yes to create it or no to cancel."
-    )
+    reply = f"{ticket_intro(message, pending.category)}\n{format_proposal(pending)}"
     return RouteResult(intent=Intent.TICKET, reply=reply, pending_ticket=pending)
 
 
-def create_confirmed_ticket(pending: TicketArguments) -> RouteResult:
+def create_confirmed_ticket(pending: TicketArguments, message: str) -> RouteResult:
     """ticket, step 2: save the confirmed draft. If saving fails, the draft stays pending."""
     try:
-        ticket = create_ticket(pending.category, pending.summary)
+        ticket = create_ticket(pending, message)
     except ToolError as exc:
-        reply = f"{exc} Reply yes to try again or no to cancel."
-        return RouteResult(intent=Intent.TICKET, reply=reply, pending_ticket=pending)
-    reply = f"Your {ticket.category} ticket has been created. The ticket ID is {ticket.ticket_id}."
-    return RouteResult(intent=Intent.TICKET, reply=reply, ticket=ticket)
+        return RouteResult(
+            intent=Intent.TICKET, reply=format_failed(exc), pending_ticket=pending
+        )
+    return RouteResult(intent=Intent.TICKET, reply=format_created(ticket), ticket=ticket)
 
 
 def refuse(message: str, request_id: str) -> RouteResult:
@@ -245,14 +237,6 @@ ROUTES: dict[Intent, Callable[[str, str], RouteResult]] = {
 # ---------- Router ----------
 
 
-def read_confirmation(message: str) -> bool | None:
-    """True for a clear yes, False for a clear no, None for anything else."""
-    words = " ".join(re.findall(r"\w+", message.casefold()))
-    if YES_RE.fullmatch(words):
-        return True
-    return False if NO_RE.fullmatch(words) else None
-
-
 def route_message(message: str, pending_ticket: TicketArguments | None = None) -> RouteResult:
     """Reply to one message by the path for its intent.
 
@@ -267,7 +251,7 @@ def route_message(message: str, pending_ticket: TicketArguments | None = None) -
         if confirmed is not None:
             logger.info("Ticket reply. request_id=%s confirmed=%s", request_id, confirmed)
             if confirmed:
-                return create_confirmed_ticket(pending_ticket)
+                return create_confirmed_ticket(pending_ticket, cleaned)
             return RouteResult(intent=Intent.TICKET, reply=TICKET_CANCELLED_REPLY)
 
     classified = classify_intent(cleaned)

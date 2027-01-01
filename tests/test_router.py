@@ -15,17 +15,19 @@ from app.models import Answer, Citation, TicketArguments
 from app.retrieval import InvalidQueryError
 from app.router import (
     CLARIFY_REPLY,
-    DRAFT_DROPPED_NOTE,
     REFUSAL_REPLY,
     ROUTES,
-    TICKET_CANCELLED_REPLY,
     TICKET_DETAILS_REPLY,
     PolicyMatch,
     TicketDraft,
-    read_confirmation,
     route_message,
 )
 from app.structured_output import StructuredOutputError
+from app.ticket_confirmation import (
+    DRAFT_DROPPED_NOTE,
+    TICKET_CANCELLED_REPLY,
+    read_confirmation,
+)
 from app.tools import ToolError
 
 PENDING = TicketArguments(category="IT", summary="Laptop screen is cracked")
@@ -228,8 +230,9 @@ def test_ticket_without_details_asks_for_them(
 @pytest.mark.parametrize(
     ("message", "expected"),
     [
-        ("yes", True), ("YES!", True), ("Ok, go ahead", True), ("Please create it", True),
-        ("yes yes", True), ("sure, thanks", True),
+        ("yes", True), ("YES!", True), ("Yes, please create it.", True), ("yes yes", True),
+        ("ok yes", True), ("ok", None), ("Ok, go ahead", None), ("Please create it", None),
+        ("sure, thanks", None),
         ("no", False), ("Don't create it", False), ("never mind", False), ("Cancel, please", False),
         ("yes, but change it to HR", None), ("yes or no?", None), ("no, make it HR", None),
         ("please", None), ("Is it ok?", None), ("yesterday", None), ("...", None),

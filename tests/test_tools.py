@@ -1,4 +1,4 @@
-"""Tests for app/tools.py: get_policy_owner and create_ticket."""
+"""Tests for app/tools.py: policy owners and the two ticket steps."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ from pathlib import Path
 import pytest
 
 from app import tools
-from app.models import MAX_TICKET_SUMMARY_LENGTH
+from app.models import MAX_TICKET_SUMMARY_LENGTH, Ticket, TicketArguments
 from app.settings import DEFAULT_POLICY_DIR
-from app.tools import ToolError, create_ticket, get_policy_owner
+from app.tools import ToolError, create_ticket, get_policy_owner, propose_ticket
 from loader import load_documents
 
 
@@ -79,50 +79,78 @@ def test_bad_contact_list(tmp_path: Path, content: str | None, message: str) -> 
         get_policy_owner("POL-HR-001", contacts_path=path)
 
 
-# ---------- create_ticket ----------
+# ---------- tickets ----------
 
 
-def test_ticket_is_returned_and_written(tickets_in_tmp: Path) -> None:
-    ticket = create_ticket("IT", "  Laptop will not start  ")
-    assert ticket.category == "IT"
-    assert ticket.summary == "Laptop will not start"
+def proposal(category: str = "IT", summary: str = "Laptop will not start") -> TicketArguments:
+    return TicketArguments.model_validate({"category": category, "summary": summary})
+
+
+def create(category: str, summary: str) -> Ticket:
+    return create_ticket(proposal(category, summary), "yes")
+
+
+def test_proposing_writes_nothing(tickets_in_tmp: Path) -> None:
+    result = propose_ticket("IT", "  Laptop will not start  ")
+    assert (result.category, result.summary) == ("IT", "Laptop will not start")
+    assert "waiting" in result.status
+    assert not tickets_in_tmp.exists()
+
+
+@pytest.mark.parametrize(
+    ("category", "summary"),
+    [("Legal", "Laptop broken"), ("", "Laptop broken"), (None, "Laptop broken"), ("IT", "ab"),
+     ("IT", "   "), ("IT", "x" * (MAX_TICKET_SUMMARY_LENGTH + 1)), ("IT", None)],
+)
+def test_invalid_proposal(category: str, summary: str) -> None:
+    with pytest.raises(ToolError, match="Finance, HR, IT"):
+        propose_ticket(category, summary)
+
+
+def test_confirmed_ticket_is_returned_and_written(tickets_in_tmp: Path) -> None:
+    ticket = create_ticket(proposal(), "Yes")
+    assert (ticket.category, ticket.summary) == ("IT", "Laptop will not start")
     assert ticket.status == "open"
     assert read_tickets(tickets_in_tmp) == [ticket.model_dump()]
 
 
+def test_yes_without_a_proposal_writes_nothing(tickets_in_tmp: Path) -> None:
+    with pytest.raises(ToolError, match="no ticket waiting"):
+        create_ticket(None, "yes")
+    assert not tickets_in_tmp.exists()
+
+
+@pytest.mark.parametrize("reply", ["", "no", "ok", "maybe", "yes, but make it HR", "yes?no"])
+def test_proposal_without_a_yes_writes_nothing(tickets_in_tmp: Path, reply: str) -> None:
+    with pytest.raises(ToolError, match="not confirmed"):
+        create_ticket(proposal(), reply)
+    assert not tickets_in_tmp.exists()
+
+
+def test_proposal_cannot_be_changed_after_it_is_shown() -> None:
+    with pytest.raises(ValueError, match="frozen"):
+        proposal().summary = "Something else"
+
+
 def test_tickets_are_appended_one_per_line(tickets_in_tmp: Path) -> None:
-    first = create_ticket("hr", "Line one\nline two")
-    second = create_ticket("finance", "Claim of ₹500")
+    first = create("HR", "Line one\nline two")
+    second = create("Finance", "Claim of ₹500")
     assert read_tickets(tickets_in_tmp) == [first.model_dump(), second.model_dump()]
     assert first.ticket_id != second.ticket_id
 
 
 def test_parallel_tickets_are_all_written(tickets_in_tmp: Path) -> None:
     with ThreadPoolExecutor(max_workers=8) as pool:
-        created = list(pool.map(lambda n: create_ticket("IT", f"Request {n}"), range(40)))
+        created = list(pool.map(lambda n: create("IT", f"Request {n}"), range(40)))
     written = read_tickets(tickets_in_tmp)
     assert {item["ticket_id"] for item in written} == {ticket.ticket_id for ticket in created}
     assert len(written) == 40
 
 
-@pytest.mark.parametrize("category", ["", "Legal", None])
-def test_invalid_category_writes_nothing(tickets_in_tmp: Path, category: str) -> None:
-    with pytest.raises(ToolError, match="Finance, HR, IT"):
-        create_ticket(category, "Laptop will not start")
-    assert not tickets_in_tmp.exists()
-
-
-@pytest.mark.parametrize("summary", ["", "   ", "ab", "x" * (MAX_TICKET_SUMMARY_LENGTH + 1), None])
-def test_invalid_summary_writes_nothing(tickets_in_tmp: Path, summary: str) -> None:
-    with pytest.raises(ToolError, match="summary must be text"):
-        create_ticket("IT", summary)
-    assert not tickets_in_tmp.exists()
-
-
 def test_write_failure_is_raised(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(tools.TICKETS_FILE_ENV, str(tmp_path))  # a folder, not a file
     with pytest.raises(ToolError, match="could not be saved"):
-        create_ticket("IT", "Laptop will not start")
+        create_ticket(proposal(), "yes")
 
 
 def test_default_ticket_file(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -135,7 +163,7 @@ def test_default_ticket_file(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_definitions_match_the_functions() -> None:
     definitions = {item["function"]["name"]: item["function"] for item in tools.TOOL_DEFINITIONS}
-    assert set(definitions) == {"get_policy_owner", "create_ticket"}
+    assert set(definitions) == {"get_policy_owner", "propose_ticket"}  # the model cannot write
     for name, definition in definitions.items():
         parameters = inspect.signature(getattr(tools, name)).parameters.values()
         required = [item.name for item in parameters if item.default is inspect.Parameter.empty]

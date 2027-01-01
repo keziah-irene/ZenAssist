@@ -139,17 +139,24 @@ class PolicyOwnerArguments(BaseModel):
 
 
 class TicketArguments(BaseModel):
-    """Arguments the model may send to create_ticket. Same limits as its JSON schema.
+    """A proposed ticket: what the model may send to propose_ticket, with the same limits as its
+    JSON schema. Frozen, so the ticket created is the one the user was shown.
 
     Spaces are stripped before the length check, so a summary of only spaces is rejected.
     """
 
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, frozen=True)
 
     category: Literal["Finance", "HR", "IT"]
     summary: str = Field(
         min_length=MIN_TICKET_SUMMARY_LENGTH, max_length=MAX_TICKET_SUMMARY_LENGTH
     )
+
+
+class TicketProposal(TicketArguments):
+    """The result of propose_ticket. Nothing has been created yet."""
+
+    status: Literal["waiting for the user to confirm"] = "waiting for the user to confirm"
 
 
 class PolicyOwner(BaseModel):

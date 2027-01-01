@@ -2,12 +2,14 @@
 
 - get_policy_owner(doc_id): owner team from the policy's front matter, contact from
   config/policy_contacts.json (the policy files have no contact).
-- create_ticket(category, summary): appends one JSON line to tickets.jsonl. No real
-  helpdesk is called.
-- TOOL_DEFINITIONS describes both in the function format used by claude_client.py's API.
+- propose_ticket(category, summary): step 1 of a ticket. Writes nothing; the caller stores the
+  proposal and asks the user to confirm it.
+- create_ticket(pending, reply): step 2. Appends one JSON line to tickets.jsonl, but only for a
+  stored proposal and a reply that is a clear yes. No real helpdesk is called.
+- TOOL_DEFINITIONS describes the first two in the function format used by claude_client.py's
+  API. create_ticket is not offered to the model: only code can write.
 
-Both raise ToolError with a message that is safe to show to the user or the model.
-create_ticket() writes straight away: the caller must get the user's confirmation first.
+They raise ToolError with a message that is safe to show to the user or the model.
 
 Optional environment variable:
     TICKETS_FILE - path to the ticket file (default tickets.jsonl in the project folder)
@@ -31,8 +33,11 @@ from app.models import (
     MIN_TICKET_SUMMARY_LENGTH,
     PolicyOwner,
     Ticket,
+    TicketArguments,
+    TicketProposal,
 )
 from app.settings import DEFAULT_POLICY_DIR, PROJECT_ROOT
+from app.ticket_confirmation import read_confirmation
 from loader import load_documents
 
 CONTACTS_PATH = PROJECT_ROOT / "config" / "policy_contacts.json"
@@ -78,13 +83,13 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "create_ticket",
+            "name": "propose_ticket",
             "description": (
-                "Create a helpdesk ticket. Use this when the user asks for a ticket, or needs "
+                "Propose a helpdesk ticket. Use this when the user asks for a ticket, or needs "
                 "help from a support team that the policies cannot give, such as a broken laptop. "
-                "Call it only after the user has confirmed the category and summary. Do not use "
-                "it for questions the policies can answer, or to find a policy's owner or contact "
-                "(use get_policy_owner). Each call creates a new ticket."
+                "It creates nothing: the app shows the proposal to the user and creates the "
+                "ticket only if they reply yes. Do not use it for questions the policies can "
+                "answer, or to find a policy's owner or contact (use get_policy_owner)."
             ),
             "parameters": {
                 "type": "object",
@@ -153,7 +158,7 @@ def get_policy_owner(
     return PolicyOwner(doc_id=policy_id, title=document["title"], owner=owner, contact=contact)
 
 
-# ---------- create_ticket ----------
+# ---------- Tickets: propose, then create ----------
 
 
 def tickets_path() -> Path:
@@ -162,30 +167,32 @@ def tickets_path() -> Path:
     return PROJECT_ROOT / raw if raw else DEFAULT_TICKETS_PATH
 
 
-def parse_category(category: str) -> PolicyCategory:
-    """Match a category name in any letter case, e.g. 'hr' -> HR."""
-    wanted = category.strip().lower() if isinstance(category, str) else ""
-    for option in PolicyCategory:
-        if option.value.lower() == wanted:
-            return option
-    raise ToolError(f"category must be one of: {', '.join(PolicyCategory)}.")
-
-
-def create_ticket(category: str, summary: str) -> Ticket:
-    """Create a mock helpdesk ticket and append it to the ticket file."""
-    ticket_category = parse_category(category)
+def propose_ticket(category: str, summary: str) -> TicketProposal:
+    """Step 1: check the details of a ticket. Writes nothing."""
     try:
-        ticket = Ticket(
-            ticket_id=f"TKT-{uuid.uuid4().hex[:8].upper()}",
-            created_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            category=ticket_category.value,
-            summary=summary,
-        )
+        return TicketProposal.model_validate({"category": category, "summary": summary})
     except ValueError as exc:  # includes pydantic's ValidationError
         raise ToolError(
-            f"summary must be text of {MIN_TICKET_SUMMARY_LENGTH} to "
-            f"{MAX_TICKET_SUMMARY_LENGTH} characters."
+            f"category must be one of: {', '.join(PolicyCategory)}, and summary must be text of "
+            f"{MIN_TICKET_SUMMARY_LENGTH} to {MAX_TICKET_SUMMARY_LENGTH} characters."
         ) from exc
+
+
+def create_ticket(pending: TicketArguments | None, reply: str) -> Ticket:
+    """Step 2: save the stored proposal as a mock ticket, if the user's reply is a clear yes.
+
+    Raises ToolError, without writing, if there is no proposal or the reply is not a yes.
+    """
+    if pending is None:
+        raise ToolError("There is no ticket waiting for confirmation.")
+    if read_confirmation(reply) is not True:
+        raise ToolError("The ticket was not created, because it was not confirmed.")
+    ticket = Ticket(
+        ticket_id=f"TKT-{uuid.uuid4().hex[:8].upper()}",
+        created_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        category=pending.category,
+        summary=pending.summary,
+    )
     _append_ticket(ticket, tickets_path())
     return ticket
 
