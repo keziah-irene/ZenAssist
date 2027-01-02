@@ -1,6 +1,6 @@
 """Ask Claude for a small JSON object and validate it with a Pydantic model.
 
-Used by the fixed steps of the routing workflow. An unusable reply is retried once, telling
+Used by the routing workflow and the conversation summary. An unusable reply is retried once, telling
 Claude what was wrong. Raw model output is never returned or logged.
 """
 
@@ -70,10 +70,10 @@ def _parse(raw: str, output_model: type[ModelT]) -> ModelT:
         raise StructuredOutputError(f"Response failed validation: {problems}") from exc
 
 
-def _call_model(user_message: str, system_prompt: str, request_id: str) -> str:
+def _call_model(user_message: str, system_prompt: str, request_id: str, max_tokens: int) -> str:
     """One model call: log its usage and return its text if usable."""
     started = time.perf_counter()
-    response = ask_model(user_message, max_tokens=MAX_TOKENS, system_prompt=system_prompt)
+    response = ask_model(user_message, max_tokens=max_tokens, system_prompt=system_prompt)
     log_model_call(
         request_id=request_id,
         model=response.model,
@@ -85,7 +85,11 @@ def _call_model(user_message: str, system_prompt: str, request_id: str) -> str:
 
 
 def request_json(
-    output_model: type[ModelT], prompt_path: Path, user_message: str, request_id: str
+    output_model: type[ModelT],
+    prompt_path: Path,
+    user_message: str,
+    request_id: str,
+    max_tokens: int = MAX_TOKENS,
 ) -> ModelT | None:
     """Return a validated `output_model`, or None if both replies were unusable.
 
@@ -96,7 +100,7 @@ def request_json(
     prompt = user_message
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
-            return _parse(_call_model(prompt, system_prompt, request_id), output_model)
+            return _parse(_call_model(prompt, system_prompt, request_id, max_tokens), output_model)
         except ClaudeClientError as exc:
             raise StructuredOutputError(f"Model call failed: {exc}") from exc
         except StructuredOutputError as exc:

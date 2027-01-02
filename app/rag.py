@@ -31,8 +31,10 @@ RAG_TOP_K = 4
 PROMPT_PATH = PROJECT_ROOT / "prompts" / "answer_v3.txt"
 PLACEHOLDERS = ("{context}", "{question}")
 PLACEHOLDER_RE = re.compile("|".join(re.escape(name) for name in PLACEHOLDERS))
-# The tags that separate data from rules in the prompt, e.g. </context>.
-DELIMITER_TAG_RE = re.compile(r"<(?=\s*/?\s*(?:context|question)\b)", re.IGNORECASE)
+# The tags that separate data from rules in the prompts, e.g. </context>.
+DELIMITER_TAG_RE = re.compile(
+    r"<(?=\s*/?\s*(?:context|question|ticket_result|conversation_summary)\b)", re.IGNORECASE
+)
 
 
 class PromptTemplateError(Exception):
@@ -79,7 +81,7 @@ def retrieve_chunks(
 
 
 def escape_delimiters(text: str) -> str:
-    """Escape <context> / <question> tags so text cannot close its own data block."""
+    """Escape the tags in DELIMITER_TAG_RE so text cannot close its own data block."""
     return DELIMITER_TAG_RE.sub("&lt;", text)
 
 
