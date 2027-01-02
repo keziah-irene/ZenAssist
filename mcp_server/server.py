@@ -29,7 +29,12 @@ from app.ingestion import EmbeddingError, VectorStoreError
 from app.models import PolicyOwner
 from app.rag_answer import is_relevant
 from app.reranking import RerankingError
-from app.retrieval import InvalidQueryError, SearchResult, VectorStoreNotFoundError
+from app.retrieval import (
+    InvalidQueryError,
+    SearchResult,
+    VectorStoreNotFoundError,
+    clean_question,
+)
 from app.retriever_switch import retrieve_configured
 
 logger = logging.getLogger(__name__)
@@ -39,11 +44,15 @@ READ_ONLY = ToolAnnotations(
     read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
 )
 
+# Real IDs have about 11 characters. DOC_ID_PATTERN sets no limit, and errors repeat the ID.
+MAX_DOC_ID_LENGTH = 50
+
 mcp = MCPServer(
     "zenassist-policies",
     instructions=(
         "Read-only access to ZenCorp's policies. Use search_policies for what a policy says and "
-        "get_policy_owner for who owns it. Cite the doc_id and section of the text you use."
+        "get_policy_owner for who owns it. Cite the doc_id and section of the text you use. "
+        "This server cannot create helpdesk tickets or change policies."
     ),
 )
 
@@ -74,13 +83,16 @@ def get_policy_owner(
     doc_id: Annotated[
         str,
         Field(
-            description="Policy ID, e.g. POL-HR-001. Never guess it; use search_policies to find it."
+            max_length=MAX_DOC_ID_LENGTH,
+            description="Policy ID, e.g. POL-HR-001. Never guess it; use search_policies to find it.",
         ),
     ],
 ) -> PolicyOwner:
     """Look up the team that owns a policy and its contact email.
 
-    Use it for who owns a policy or whom to contact about it, not for what the policy says.
+    Use it when the user asks who owns or is responsible for a policy, or whom to contact about
+    it. Do not use it for what a policy says: use search_policies. If the user names a policy
+    without its ID, find the ID with search_policies first.
     """
     try:
         return tools.get_policy_owner(doc_id)
@@ -94,11 +106,19 @@ def search_policies(
 ) -> list[PolicyMatch]:
     """Search the company policies and return the closest sections, best first.
 
-    Use it for what a policy says, or to find a policy's ID. An empty list means the policies do
-    not cover the topic: say so instead of answering from general knowledge.
+    Use it when the user asks about a rule, limit or process, or to find a policy's ID. Do not use
+    it for who owns a policy or whom to contact: use get_policy_owner.
+
+    Results can include unrelated sections, so check that the text answers the question. If it
+    does not, or the list is empty, say the policies do not cover it. Do not answer from general
+    knowledge.
     """
     try:
-        chunks = retrieve_configured(query)
+        text = clean_question(query)
+        if not any(character.isalnum() for character in text):
+            # Symbols alone still get a score above the relevance limit from the embedding model.
+            raise InvalidQueryError("Question must contain letters or numbers")
+        chunks = retrieve_configured(text)
     except InvalidQueryError as exc:
         raise ToolError(str(exc)) from exc
     except VectorStoreNotFoundError as exc:

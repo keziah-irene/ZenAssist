@@ -71,6 +71,24 @@ def test_only_the_two_read_only_tools_are_offered() -> None:
         assert tool.annotations.destructive_hint is False
 
 
+def test_descriptions_say_when_to_use_the_other_tool() -> None:
+    descriptions = {tool.name: tool.description or "" for tool in list_tools().tools}
+    assert "use search_policies" in descriptions["get_policy_owner"]
+    assert "use get_policy_owner" in descriptions["search_policies"]
+
+
+def test_no_resources_or_prompts_are_offered() -> None:
+    async def run() -> list[Any]:
+        async with Client(server.mcp) as client:
+            return [
+                *(await client.list_resources()).resources,
+                *(await client.list_resource_templates()).resource_templates,
+                *(await client.list_prompts()).prompts,
+            ]
+
+    assert asyncio.run(run()) == []
+
+
 @pytest.mark.parametrize("name", ["create_ticket", "propose_ticket"])
 def test_ticket_tools_cannot_be_called(name: str, tickets_in_tmp: Path) -> None:
     result = call(name, {"category": "IT", "summary": "Laptop will not start"})
@@ -93,12 +111,41 @@ def test_policy_owner(doc_id: str) -> None:
     [
         ("", "must look like"),
         ("travel policy", "must look like"),
+        ("   ", "must look like"),
         ("../POL-HR-001", "must look like"),
+        ("HR-001", "must look like"),
+        ("POL-HR-1", "must look like"),
+        ("POL-HR-0001", "must look like"),
+        ("POL_HR_001", "must look like"),
+        ("POL-HR-001\nPOL-IT-001", "must look like"),
+        ("POL-HR-001\x00", "must look like"),
+        ("POL-HR-\u0660\u0660\u0661", "must look like"),  # Arabic digits
+        ("P" * 10_000, "at most 50 characters"),
         ("POL-HR-999", "No policy found with ID POL-HR-999"),
     ],
 )
 def test_policy_owner_rejects_bad_ids(doc_id: str, message: str) -> None:
     assert message in error_text(call("get_policy_owner", {"doc_id": doc_id}))
+
+
+def test_very_long_id_is_not_repeated_in_the_error() -> None:
+    """It fits DOC_ID_PATTERN, so only the length limit stops it."""
+    message = error_text(call("get_policy_owner", {"doc_id": "POL-" + "A" * 100_000 + "-001"}))
+    assert "at most 50 characters" in message
+    assert len(message) < 500
+
+
+@pytest.mark.parametrize(
+    ("name", "argument"), [("get_policy_owner", "doc_id"), ("search_policies", "query")]
+)
+@pytest.mark.parametrize("value", [None, 123, ["POL-HR-001"]])
+def test_wrong_argument_type(name: str, argument: str, value: object) -> None:
+    assert "valid string" in error_text(call(name, {argument: value}))
+
+
+@pytest.mark.parametrize("name", ["get_policy_owner", "search_policies"])
+def test_missing_argument(name: str) -> None:
+    assert "Field required" in error_text(call(name, {}))
 
 
 def test_search_returns_matches(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -126,7 +173,8 @@ def test_search_without_a_relevant_match(
     assert result.structured_content == {"result": []}
 
 
-@pytest.mark.parametrize("query", ["", "  ", "ab", "x" * 1001])
+@pytest.mark.parametrize("query", ["", "  ", "ab", "x" * 1001, "?????", "\x00" * 4, "\U0001f3e8" * 4]
+)
 def test_search_rejects_bad_queries(query: str) -> None:
     assert "Question must" in error_text(call("search_policies", {"query": query}))
 

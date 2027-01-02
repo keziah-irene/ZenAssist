@@ -150,3 +150,90 @@ python eval/judge_agreement.py      # compare the judge with the human labels; n
 ```
 pytest tests/test_rag.py tests/test_rag_answer.py tests/test_failure_regressions.py
 ```
+
+## 7. MCP Server
+
+`mcp_server/server.py` lets MCP clients such as Claude Code use the policy documents through two read-only tools. It makes no model calls and needs no API key.
+
+| The user asks | Tool |
+|---|---|
+| "What is the hotel limit?" | `search_policies` |
+| "Who owns POL-FIN-001?" | `get_policy_owner` |
+| "Who owns the travel policy?" | `search_policies` to find the ID, then `get_policy_owner` |
+| "Create a ticket for my laptop" | None: the server cannot create tickets |
+
+### `get_policy_owner`
+
+**Purpose:** find the team that owns a policy and how to contact it. It does not return the policy's rules.
+
+**Input**
+
+| Name | Type | Required | Rules |
+|---|---|---|---|
+| `doc_id` | string | Yes | A policy ID such as `POL-HR-001`, at most 50 characters. Letter case and outer spaces are ignored |
+
+**Output:** one object.
+
+```json
+{
+  "doc_id": "POL-FIN-001",
+  "title": "Travel and Expense Policy",
+  "owner": "Finance Operations",
+  "contact": "finance-ops@zencorp.example"
+}
+```
+
+**Errors:** the ID has the wrong format, no policy has that ID, or the owner has no contact listed.
+
+**Risks**
+
+- It shows a team's contact address to anyone who can use the server.
+- A guessed ID can return the owner of the wrong policy. Check `title` in the output.
+- The contact comes from `config/policy_contacts.json`, so it is wrong if that file is out of date.
+
+### `search_policies`
+
+**Purpose:** find the policy sections closest to a question, or find a policy's ID. It returns policy text, not a written answer.
+
+**Input**
+
+| Name | Type | Required | Rules |
+|---|---|---|---|
+| `query` | string | Yes | 3 to 1000 characters, with at least one letter or number |
+
+**Output:** a list of up to 4 sections, best first. The list is empty if nothing is relevant enough (best score below 0.55).
+
+```json
+{
+  "result": [
+    {
+      "doc_id": "POL-FIN-001",
+      "title": "Travel and Expense Policy",
+      "section": "3.2",
+      "text": "Hotel limit is Rs 6,000 per night in metro cities (Mumbai, Delhi, Bengaluru, Chennai, Hyderabad, Kolkata) and Rs 4,500 per night in all other cities.",
+      "score": 0.81
+    }
+  ]
+}
+```
+
+**Errors:** the query is empty, too short, too long or only symbols; the policies have not been loaded (run `python -m app.ingestion`); or the search is unavailable.
+
+**Risks**
+
+- It can return unrelated sections for an unclear question. Check that the text answers the question.
+- Results are out of date if a policy changed after the last `python -m app.ingestion`.
+- The policy text goes straight to the model, so instructions hidden in a policy file could influence it. Load only trusted documents.
+- It shows every loaded policy to anyone who can use the server. Do not load restricted documents.
+
+### Set it up in Claude Code
+
+Replace `D:/ZenAssist` with your project folder:
+
+```
+claude mcp add zenassist-tools -e PYTHONPATH=D:/ZenAssist -- D:/ZenAssist/.venv312/Scripts/python.exe D:/ZenAssist/mcp_server/server.py
+```
+
+Type `/mcp` in Claude Code to check that it is connected. Claude Code starts and stops the server itself.
+
+The server has no login, so run it only on your own computer. See `docs/day18_mcp_security.md` for the security review and `docs/day18_mcp_test_log.md` for the malformed input tests.
