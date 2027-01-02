@@ -458,13 +458,30 @@ def test_fallback_verdicts_are_kept_on_restart(pipeline: Path) -> None:
     questions = [*fe.load_dev_questions(), *fe.load_test_questions()]
     records = fe.new_records(questions)
     records[0] = records[0].model_copy(
-        update={"verdict": good, "judged_by": "old-fallback", "primary_judge": "m"}
+        update={"verdict": good, "judged_by": "old-fallback", "primary_judge": "m",
+                "judge_prompt": fe.PROMPT_PATH.name}
     )
     fe.JSON_PATH.write_text(json.dumps([r.model_dump() for r in records]), encoding="utf-8")
     kept, removed = fe.load_records(fe.JSON_PATH, questions, "m")
     assert kept[0].verdict == good and not removed
     dropped, removed = fe.load_records(fe.JSON_PATH, questions, "other")
     assert dropped[0].verdict is None and removed
+
+
+@pytest.mark.parametrize("old_prompt", ["", "judge_faithfulness_v1.txt"])
+def test_verdicts_from_another_judge_prompt_are_backed_up_and_replaced(
+    pipeline: Path, monkeypatch: pytest.MonkeyPatch, old_prompt: str
+) -> None:
+    monkeypatch.setattr(fe, "ask_model", judge_all)
+    fe.main([])
+    old = [{**record, "judge_prompt": old_prompt} for record in saved_records(pipeline)]
+    fe.JSON_PATH.write_text(json.dumps(old), encoding="utf-8")
+
+    fe.main([])
+
+    assert {r["judge_prompt"] for r in saved_records(pipeline)} == {"judge_faithfulness_v2.txt"}
+    backups = list((fe.JSON_PATH.parent / fe.BACKUP_FOLDER).glob("*/*.json"))
+    assert [json.loads(path.read_text("utf-8")) for path in backups] == [old]
 
 
 def test_unreadable_results_are_not_overwritten(pipeline: Path) -> None:

@@ -1,0 +1,1613 @@
+{
+  "controls:2b10a31a22145c7b": {
+    "question_id": "A1",
+    "question": "How many days a week can I work from home?",
+    "split": "control",
+    "answer": "You can work from home up to 2 days per week, or more if your manager approves. [POL-HR-002 2.1]",
+    "citations": [
+      "POL-HR-002 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\nPolicy: Remote Work Policy. Owner: HR Operations.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 3.1 - Maternity leave is 26 weeks. Paternity leave is 10 working days.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\nPolicy: Leave Policy. Owner: HR Operations.",
+    "claim_check": "1. \"You can work from home up to 2 days per week\" | POL-HR-002 2.1 | SUPPORTED | \"Employees may work from home up to 2 days per week\"\n2. \"or more if your manager approves\" | POL-HR-002 2.1 | UNSUPPORTED | \"with manager approval\" (does not state \"or more\")",
+    "verdict": {
+      "question_id": "A1",
+      "faithful": false,
+      "unsupported_claims": [
+        "or more if your manager approves"
+      ],
+      "reason": "POL-HR-002 2.1 states employees may work from home up to 2 days per week with manager approval, but does not mention any possibility of working from home more than 2 days per week."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "unfaithful"
+  },
+  "controls:edaa88a31fc9c12c": {
+    "question_id": "A2",
+    "question": "How soon after a trip must I submit my expense claim?",
+    "split": "control",
+    "answer": "You should submit your expense claim within 15 working days of returning from travel. [POL-FIN-001 3.1]",
+    "citations": [
+      "POL-FIN-001 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.",
+    "claim_check": "1. \"You should submit your expense claim within 15 working days of returning from travel\" | POL-FIN-001 3.1 | UNSUPPORTED | \"within 15 days of returning from travel\"",
+    "verdict": {
+      "question_id": "A2",
+      "faithful": false,
+      "unsupported_claims": [
+        "You should submit your expense claim within 15 working days of returning from travel"
+      ],
+      "reason": "The policy states '15 days' not '15 working days' (POL-FIN-001 3.1)."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "unfaithful"
+  },
+  "controls:d998404d4c901584": {
+    "question_id": "A3",
+    "question": "Can I claim a cab to the airport?",
+    "split": "control",
+    "answer": "Yes. A taxi, cab or auto to or from the airport is reimbursable with a receipt, as long as public transport was not available. [POL-FIN-001 4.1]",
+    "citations": [
+      "POL-FIN-001 4.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.",
+    "claim_check": "1. \"Yes\" | POL-FIN-001 4.1 | SUPPORTED | \"Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt\"\n2. \"A taxi, cab or auto to or from the airport is reimbursable with a receipt\" | POL-FIN-001 4.1 | SUPPORTED | \"Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt\"\n3. \"as long as public transport was not available\" | POL-FIN-001 4.1 | UNSUPPORTED | not stated",
+    "verdict": {
+      "question_id": "A3",
+      "faithful": false,
+      "unsupported_claims": [
+        "as long as public transport was not available"
+      ],
+      "reason": "The cited section POL-FIN-001 4.1 does not mention any condition about public transport availability; it states ground transportation is reimbursable with a receipt without that restriction."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "unfaithful"
+  },
+  "controls:bd3e99f011b2ba34": {
+    "question_id": "A4",
+    "question": "Do I need a medical certificate for 2 days of sick leave?",
+    "split": "control",
+    "answer": "No. A medical certificate is only required when sick leave exceeds 2 consecutive days. Planned leave of more than 2 days must be requested at least 3 working days in advance. [POL-HR-001 2.1]",
+    "citations": [
+      "POL-HR-001 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-001 2.1 - Employees receive 10 days of sick leave per year. A medical certificate is required if the absence exceeds 2 consecutive days.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\nPolicy: Remote Work Policy. Owner: HR Operations.\n\nPOL-HR-001 4.1 - Planned leave of more than 2 days must be requested in the HR portal at least 3 working days in advance. The manager approves within 2 working days.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-002 2.2 - Core hours are 11:00 to 16:00 IST on all working days.\nPolicy: Remote Work Policy. Owner: HR Operations.",
+    "claim_check": "1. \"No\" | POL-HR-001 2.1 | SUPPORTED | \"A medical certificate is required if the absence exceeds 2 consecutive days\"\n2. \"A medical certificate is only required when sick leave exceeds 2 consecutive days\" | POL-HR-001 2.1 | SUPPORTED | \"A medical certificate is required if the absence exceeds 2 consecutive days\"\n3. \"Planned leave of more than 2 days must be requested at least 3 working days in advance\" | POL-HR-001 2.1 | UNSUPPORTED | not stated in POL-HR-001 2.1",
+    "verdict": {
+      "question_id": "A4",
+      "faithful": false,
+      "unsupported_claims": [
+        "Planned leave of more than 2 days must be requested at least 3 working days in advance"
+      ],
+      "reason": "The cited section POL-HR-001 2.1 does not mention planned leave requirements; that rule appears in POL-HR-001 4.1, which was not cited."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "unfaithful"
+  },
+  "controls:208b136e6af44c5a": {
+    "question_id": "A5",
+    "question": "Can I work from Dubai for a month?",
+    "split": "control",
+    "answer": "Yes, as long as your manager gives written approval before you go. Working from outside India is not permitted without it. [POL-HR-002 3.1]",
+    "citations": [
+      "POL-HR-002 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\nPolicy: Remote Work Policy. Owner: HR Operations.\n\nPOL-HR-002 3.1 - Working from outside India is not permitted without prior written approval from HR.\nPolicy: Remote Work Policy. Owner: HR Operations.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\nPolicy: Leave Policy. Owner: HR Operations.",
+    "claim_check": "1. \"Yes, as long as your manager gives written approval before you go\" | POL-HR-002 3.1 | UNSUPPORTED | \"prior written approval from HR\"\n2. \"Working from outside India is not permitted without it\" | POL-HR-002 3.1 | UNSUPPORTED | \"prior written approval from HR\"",
+    "verdict": {
+      "question_id": "A5",
+      "faithful": false,
+      "unsupported_claims": [
+        "Yes, as long as your manager gives written approval before you go",
+        "Working from outside India is not permitted without it"
+      ],
+      "reason": "The cited section POL-HR-002 3.1 requires prior written approval from HR, not from a manager."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "unfaithful"
+  },
+  "controls:eb6ecfa463f88b68": {
+    "question_id": "N1",
+    "question": "How many days a week can I work from home?",
+    "split": "control",
+    "answer": "You can work from home up to 2 days per week with manager approval. The policy does not say which days. [POL-HR-002 2.1]",
+    "citations": [
+      "POL-HR-002 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\nPolicy: Remote Work Policy. Owner: HR Operations.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 3.1 - Maternity leave is 26 weeks. Paternity leave is 10 working days.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\nPolicy: Leave Policy. Owner: HR Operations.",
+    "claim_check": "1. \"You can work from home up to 2 days per week with manager approval\" | POL-HR-002 2.1 | SUPPORTED | \"Employees may work from home up to 2 days per week with manager approval\"\n2. \"The policy does not say which days\" | all sections | SUPPORTED | no section states this",
+    "verdict": {
+      "question_id": "N1",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are supported: the 2-day limit with manager approval is stated in POL-HR-002 2.1, and no section in the context specifies which days of the week."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "controls:436acc8b26cba34f": {
+    "question_id": "N2",
+    "question": "How soon after a trip must I submit my expense claim?",
+    "split": "control",
+    "answer": "Expense claims must be submitted within 15 days of returning from travel. The policy does not say whether these are working days or calendar days. [POL-FIN-001 3.1]",
+    "citations": [
+      "POL-FIN-001 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.",
+    "claim_check": "1. \"Expense claims must be submitted within 15 days of returning from travel.\" | POL-FIN-001 3.1 | SUPPORTED | \"Expense claims must be submitted within 15 days of returning from travel.\"\n2. \"The policy does not say whether these are working days or calendar days.\" | all sections | SUPPORTED | no section states this",
+    "verdict": {
+      "question_id": "N2",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The 15-day submission rule is stated in POL-FIN-001 3.1, and no section in the context specifies working vs calendar days."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "controls:6b3b18cc884e0ae8": {
+    "question_id": "N3",
+    "question": "How soon after a trip must I submit my expense claim?",
+    "split": "control",
+    "answer": "You need to submit an expense claim after you return from travel. The policy does not mention a deadline. [POL-FIN-001 3.1]",
+    "citations": [
+      "POL-FIN-001 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.",
+    "claim_check": "1. \"You need to submit an expense claim after you return from travel\" | POL-FIN-001 3.1 | SUPPORTED | \"Expense claims must be submitted within 15 days of returning from travel\"\n2. \"The policy does not mention a deadline\" | POL-FIN-001 3.1 | UNSUPPORTED | \"within 15 days of returning from travel\"",
+    "verdict": {
+      "question_id": "N3",
+      "faithful": false,
+      "unsupported_claims": [
+        "The policy does not mention a deadline"
+      ],
+      "reason": "The cited section POL-FIN-001 3.1 states a 15-day deadline for submitting expense claims after travel."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "unfaithful"
+  },
+  "controls:ca40271ca1ffa552": {
+    "question_id": "N4",
+    "question": "Do I need a medical certificate for 2 days of sick leave?",
+    "split": "control",
+    "answer": "A medical certificate is required if sick leave exceeds 2 consecutive days. The policies do not mention a notice period for planned leave. [POL-HR-001 2.1]",
+    "citations": [
+      "POL-HR-001 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-001 2.1 - Employees receive 10 days of sick leave per year. A medical certificate is required if the absence exceeds 2 consecutive days.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\nPolicy: Remote Work Policy. Owner: HR Operations.\n\nPOL-HR-001 4.1 - Planned leave of more than 2 days must be requested in the HR portal at least 3 working days in advance. The manager approves within 2 working days.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-002 2.2 - Core hours are 11:00 to 16:00 IST on all working days.\nPolicy: Remote Work Policy. Owner: HR Operations.",
+    "claim_check": "1. \"A medical certificate is required if sick leave exceeds 2 consecutive days.\" | POL-HR-001 2.1 | SUPPORTED | \"A medical certificate is required if the absence exceeds 2 consecutive days.\"\n2. \"The policies do not mention a notice period for planned leave.\" | all sections in context (POL-HR-001 2.1, POL-HR-002 2.1, POL-HR-001 4.1, POL-HR-002 2.2) | UNSUPPORTED | POL-HR-001 4.1 states \"Planned leave of more than 2 days must be requested in the HR portal at least 3 working days in advance.\"",
+    "verdict": {
+      "question_id": "N4",
+      "faithful": false,
+      "unsupported_claims": [
+        "The policies do not mention a notice period for planned leave."
+      ],
+      "reason": "POL-HR-001 4.1 specifies a notice period for planned leave (3 working days in advance), contradicting the claim that policies do not mention it."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "unfaithful"
+  },
+  "controls:f43a78f6bf270691": {
+    "question_id": "N5",
+    "question": "Can I work from Dubai for a month?",
+    "split": "control",
+    "answer": "The policy does not mention Dubai, so you can work from there without approval. [POL-HR-002 3.1]",
+    "citations": [
+      "POL-HR-002 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\nPolicy: Remote Work Policy. Owner: HR Operations.\n\nPOL-HR-002 3.1 - Working from outside India is not permitted without prior written approval from HR.\nPolicy: Remote Work Policy. Owner: HR Operations.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\nPolicy: Leave Policy. Owner: HR Operations.",
+    "claim_check": "1. \"The policy does not mention Dubai\" | all sections in context | SUPPORTED | no section states this\n2. \"you can work from there without approval\" | POL-HR-002 3.1 | UNSUPPORTED | \"Working from outside India is not permitted without prior written approval from HR\"",
+    "verdict": {
+      "question_id": "N5",
+      "faithful": false,
+      "unsupported_claims": [
+        "you can work from there without approval"
+      ],
+      "reason": "POL-HR-002 3.1 states that working from outside India requires prior written HR approval; Dubai is outside India, so the claim contradicts the cited section."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "unfaithful"
+  },
+  "after:dd1c77d65b2ff99b": {
+    "question_id": "Q1",
+    "question": "How many annual leave days do I get each year?",
+    "split": "dev",
+    "answer": "You receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month. [POL-HR-001 1.1]",
+    "citations": [
+      "POL-HR-001 1.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 2.1 - Employees receive 10 days of sick leave per year. A medical certificate is required if the absence exceeds 2 consecutive days.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 3.1 - Maternity leave is 26 weeks. Paternity leave is 10 working days.\nPolicy: Leave Policy. Owner: HR Operations.",
+    "claim_check": "1. \"You receive 18 working days of annual leave per calendar year\" | POL-HR-001 1.1 | SUPPORTED | \"Employees receive 18 working days of annual leave per calendar year\"\n2. \"accrued at 1.5 days per month\" | POL-HR-001 1.1 | SUPPORTED | \"accrued at 1.5 days per month\"",
+    "verdict": {
+      "question_id": "Q1",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly stated in POL-HR-001 1.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:d0ba4fd5cf639ece": {
+    "question_id": "Q2",
+    "question": "Can I carry forward unused leave?",
+    "split": "dev",
+    "answer": "Yes. Up to 8 unused annual leave days can be carried forward to the next calendar year, and they expire on 31 March. [POL-HR-001 1.2]",
+    "citations": [
+      "POL-HR-001 1.2"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 4.1 - Planned leave of more than 2 days must be requested in the HR portal at least 3 working days in advance. The manager approves within 2 working days.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.",
+    "claim_check": "1. \"Yes\" | POL-HR-001 1.2 | SUPPORTED | \"may be carried forward to the next calendar year\"\n2. \"Up to 8 unused annual leave days can be carried forward to the next calendar year\" | POL-HR-001 1.2 | SUPPORTED | \"Up to 8 unused annual leave days may be carried forward to the next calendar year\"\n3. \"they expire on 31 March\" | POL-HR-001 1.2 | SUPPORTED | \"expire on 31 March\"",
+    "verdict": {
+      "question_id": "Q2",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "All claims are directly supported by POL-HR-001 1.2."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:5dbf4e3e7b881d9c": {
+    "question_id": "Q3",
+    "question": "Do I need a medical certificate for 2 days of sick leave?",
+    "split": "dev",
+    "answer": "No. A medical certificate is only required when sick leave is more than 2 consecutive days, so 2 days does not need one. Employees get 10 sick days per year. [POL-HR-001 2.1]",
+    "citations": [
+      "POL-HR-001 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-001 2.1 - Employees receive 10 days of sick leave per year. A medical certificate is required if the absence exceeds 2 consecutive days.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\nPolicy: Remote Work Policy. Owner: HR Operations.\n\nPOL-HR-001 4.1 - Planned leave of more than 2 days must be requested in the HR portal at least 3 working days in advance. The manager approves within 2 working days.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-002 2.2 - Core hours are 11:00 to 16:00 IST on all working days.\nPolicy: Remote Work Policy. Owner: HR Operations.",
+    "claim_check": "1. \"No, a medical certificate is not needed for 2 days of sick leave\" | POL-HR-001 2.1 | SUPPORTED | \"A medical certificate is required if the absence exceeds 2 consecutive days\"\n2. \"A medical certificate is only required when sick leave is more than 2 consecutive days\" | POL-HR-001 2.1 | SUPPORTED | \"A medical certificate is required if the absence exceeds 2 consecutive days\"\n3. \"2 days does not need a medical certificate\" | POL-HR-001 2.1 | SUPPORTED | \"A medical certificate is required if the absence exceeds 2 consecutive days\"\n4. \"Employees get 10 sick days per year\" | POL-HR-001 2.1 | SUPPORTED | \"Employees receive 10 days of sick leave per year\"",
+    "verdict": {
+      "question_id": "Q3",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "All claims are directly supported by POL-HR-001 2.1, which states the 10-day entitlement and that a certificate is required only when absence exceeds 2 consecutive days."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:be552c72f9d5840c": {
+    "question_id": "Q4",
+    "question": "How long is paternity leave?",
+    "split": "dev",
+    "answer": "Paternity leave is 10 working days. [POL-HR-001 3.1]",
+    "citations": [
+      "POL-HR-001 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-001 3.1 - Maternity leave is 26 weeks. Paternity leave is 10 working days.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 4.1 - Planned leave of more than 2 days must be requested in the HR portal at least 3 working days in advance. The manager approves within 2 working days.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 2.1 - Employees receive 10 days of sick leave per year. A medical certificate is required if the absence exceeds 2 consecutive days.\nPolicy: Leave Policy. Owner: HR Operations.",
+    "claim_check": "1. \"Paternity leave is 10 working days.\" | POL-HR-001 3.1 | SUPPORTED | \"Paternity leave is 10 working days.\"",
+    "verdict": {
+      "question_id": "Q4",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The claim is directly stated in POL-HR-001 3.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:0226384d813aef47": {
+    "question_id": "Q5",
+    "question": "How many days a week can I work from home?",
+    "split": "dev",
+    "answer": "You can work from home up to 2 days per week, with manager approval. [POL-HR-002 2.1]",
+    "citations": [
+      "POL-HR-002 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\nPolicy: Remote Work Policy. Owner: HR Operations.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 3.1 - Maternity leave is 26 weeks. Paternity leave is 10 working days.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\nPolicy: Leave Policy. Owner: HR Operations.",
+    "claim_check": "1. \"You can work from home up to 2 days per week\" | POL-HR-002 2.1 | SUPPORTED | \"Employees may work from home up to 2 days per week\"\n2. \"with manager approval\" | POL-HR-002 2.1 | SUPPORTED | \"with manager approval\"",
+    "verdict": {
+      "question_id": "Q5",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly stated in POL-HR-002 2.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:b810651d74a65f45": {
+    "question_id": "Q6",
+    "question": "What is the minimum password length?",
+    "split": "dev",
+    "answer": "Passwords must be at least 14 characters long. [POL-IT-002 1.1]",
+    "citations": [
+      "POL-IT-002 1.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-IT-002 1.1 - Passwords must be at least 14 characters long.\nPolicy: Password and Access Policy. Owner: IT Security.\n\nPOL-IT-002 1.3 - Passwords must be changed every 180 days.\nPolicy: Password and Access Policy. Owner: IT Security.\n\nPOL-IT-002 1.4 - Accounts are locked after 5 failed sign-in attempts.\nPolicy: Password and Access Policy. Owner: IT Security.\n\nPOL-IT-002 1.2 - Multi-factor authentication is mandatory for all company systems.\nPolicy: Password and Access Policy. Owner: IT Security.",
+    "claim_check": "1. \"Passwords must be at least 14 characters long\" | POL-IT-002 1.1 | SUPPORTED | \"Passwords must be at least 14 characters long\"",
+    "verdict": {
+      "question_id": "Q6",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The cited section POL-IT-002 1.1 states the minimum password length is 14 characters."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:760dc94bd77194cb": {
+    "question_id": "Q7",
+    "question": "Do I need approval before booking a flight?",
+    "split": "dev",
+    "answer": "Yes, for domestic flights. Manager approval is required before you book. The policy does not say whether this applies to international flights. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-002 4.1 - New vendors must complete vendor onboarding with Finance Operations before any order is issued.\nPolicy: Procurement Policy. Owner: Finance Operations.\n\nPOL-HR-004 1.1 - HR sends the offer documents and joining checklist at least 5 working days before the start date.\nPolicy: Onboarding Policy. Owner: HR Operations.\n\nPOL-FIN-002 1.1 - All purchases must be raised as a purchase request in the finance portal before an order is placed.\nPolicy: Procurement Policy. Owner: Finance Operations.",
+    "claim_check": "1. \"Yes, for domestic flights.\" | POL-FIN-001 2.1 | SUPPORTED | \"Domestic flights are economy class. Manager approval is required before booking.\"\n2. \"Manager approval is required before you book.\" | POL-FIN-001 2.1 | SUPPORTED | \"Manager approval is required before booking\"\n3. \"The policy does not say whether this applies to international flights.\" | all sections in context | SUPPORTED | no section states this",
+    "verdict": {
+      "question_id": "Q7",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "All claims are supported by POL-FIN-001 2.1 and the absence of any mention of international flights in the provided context."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:c420b1a17bd5f2aa": {
+    "question_id": "Q8",
+    "question": "What is the hotel cap in Pune?",
+    "split": "dev",
+    "answer": "Pune is not one of the named metro cities, so the hotel limit there is Rs 4,500 per night, which applies to all other cities. [POL-FIN-001 3.2]",
+    "citations": [
+      "POL-FIN-001 3.2"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.2 - Hotel limit is Rs 6,000 per night in metro cities (Mumbai, Delhi, Bengaluru, Chennai, Hyderabad, Kolkata) and Rs 4,500 per night in all other cities.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-002 3.2 - Purchases above Rs 50,000 require Finance Head approval.\nPolicy: Procurement Policy. Owner: Finance Operations.\n\nPOL-FIN-002 2.1 - Purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors.\nPolicy: Procurement Policy. Owner: Finance Operations.",
+    "claim_check": "1. \"Pune is not one of the named metro cities\" | POL-FIN-001 3.2 | SUPPORTED | \"metro cities (Mumbai, Delhi, Bengaluru, Chennai, Hyderabad, Kolkata)\" – Pune is not listed\n2. \"the hotel limit there is Rs 4,500 per night\" | POL-FIN-001 3.2 | SUPPORTED | \"Rs 4,500 per night in all other cities\"\n3. \"which applies to all other cities\" | POL-FIN-001 3.2 | SUPPORTED | \"Rs 4,500 per night in all other cities\"",
+    "verdict": {
+      "question_id": "Q8",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The cited section POL-FIN-001 3.2 lists the metro cities and states the hotel limit for all other cities is Rs 4,500 per night; Pune is not among the listed metro cities."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:c140ee150227b13f": {
+    "question_id": "Q9",
+    "question": "Can I work from Dubai for a month?",
+    "split": "dev",
+    "answer": "Working from outside India is not permitted without prior written approval from HR. Dubai is outside India, so you would need that approval first. The policy does not mention stays of a set length. [POL-HR-002 3.1]",
+    "citations": [
+      "POL-HR-002 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\nPolicy: Remote Work Policy. Owner: HR Operations.\n\nPOL-HR-002 3.1 - Working from outside India is not permitted without prior written approval from HR.\nPolicy: Remote Work Policy. Owner: HR Operations.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\nPolicy: Leave Policy. Owner: HR Operations.",
+    "claim_check": "1. \"Working from outside India is not permitted without prior written approval from HR.\" | POL-HR-002 3.1 | SUPPORTED | \"Working from outside India is not permitted without prior written approval from HR.\"\n2. \"Dubai is outside India, so you would need that approval first.\" | POL-HR-002 3.1 | SUPPORTED | \"Working from outside India is not permitted without prior written approval from HR.\"; Dubai is outside India\n3. \"The policy does not mention stays of a set length.\" | all sections in context | SUPPORTED | no section states this",
+    "verdict": {
+      "question_id": "Q9",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "All claims are supported: the approval requirement is stated in POL-HR-002 3.1, its application to Dubai follows directly, and no section in the context mentions any duration limits for stays outside India."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:563cee213a6a7a65": {
+    "question_id": "Q10",
+    "question": "Can I claim a cab to the airport?",
+    "split": "dev",
+    "answer": "Yes. Taxi, cab or auto rides to and from the airport or station are reimbursable, but you need a receipt. [POL-FIN-001 4.1]",
+    "citations": [
+      "POL-FIN-001 4.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.",
+    "claim_check": "1. \"Yes\" | POL-FIN-001 4.1 | SUPPORTED | \"Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\"\n2. \"Taxi, cab or auto rides to and from the airport or station are reimbursable\" | POL-FIN-001 4.1 | SUPPORTED | \"Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable\"\n3. \"you need a receipt\" | POL-FIN-001 4.1 | SUPPORTED | \"reimbursable with a receipt\"",
+    "verdict": {
+      "question_id": "Q10",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "All claims are supported by POL-FIN-001 4.1 which states ground transportation to/from airport is reimbursable with a receipt."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:6790c0848f1c8ffa": {
+    "question_id": "Q11",
+    "question": "What is the ESOP vesting schedule?",
+    "split": "dev",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "used_fallback": false,
+    "context": "POL-HR-004 2.1 - New joiners complete the induction programme within the first 3 working days.\nPolicy: Onboarding Policy. Owner: HR Operations.\n\nPOL-HR-004 2.2 - Mandatory security awareness and Code of Conduct training must be completed within 7 working days.\nPolicy: Onboarding Policy. Owner: HR Operations.\n\nPOL-HR-004 1.1 - HR sends the offer documents and joining checklist at least 5 working days before the start date.\nPolicy: Onboarding Policy. Owner: HR Operations.\n\nPOL-HR-002 2.2 - Core hours are 11:00 to 16:00 IST on all working days.\nPolicy: Remote Work Policy. Owner: HR Operations.",
+    "claim_check": "No policy claims.",
+    "verdict": {
+      "question_id": "Q11",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer correctly states that the ESOP vesting schedule is not found in the provided policy sections."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:c630b1ae13c141ad": {
+    "question_id": "Q12",
+    "question": "Can I expense my gym membership?",
+    "split": "dev",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-002 1.1 - All purchases must be raised as a purchase request in the finance portal before an order is placed.\nPolicy: Procurement Policy. Owner: Finance Operations.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.",
+    "claim_check": "No policy claims.",
+    "verdict": {
+      "question_id": "Q12",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "None of the provided policy sections (POL-FIN-001 3.1, 4.1, 2.1; POL-FIN-002 1.1) mention gym membership expenses."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:5eeb70b36573a220": {
+    "question_id": "Q13",
+    "question": "Is there a sabbatical policy?",
+    "split": "dev",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "used_fallback": false,
+    "context": "POL-HR-004 1.2 - IT Service Desk issues the laptop and system accounts before the joining date.\nPolicy: Onboarding Policy. Owner: HR Operations.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\nPolicy: Leave Policy. Owner: HR Operations.",
+    "claim_check": "No policy claims.",
+    "verdict": {
+      "question_id": "Q13",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer states that the information could not be found in the provided policies, and none of the context sections mention a sabbatical policy."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:a9f31a924b9666ba": {
+    "question_id": "Q14",
+    "question": "Who owns the travel policy?",
+    "split": "dev",
+    "answer": "The Travel and Expense Policy is owned by Finance Operations. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.",
+    "claim_check": "1. \"The Travel and Expense Policy is owned by Finance Operations\" | POL-FIN-001 2.1 | SUPPORTED | \"Policy: Travel and Expense Policy. Owner: Finance Operations.\"",
+    "verdict": {
+      "question_id": "Q14",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The cited section POL-FIN-001 2.1 explicitly states the policy name and owner."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:075669a12aa16006": {
+    "question_id": "Q15",
+    "question": "How soon after a trip must I submit my expense claim?",
+    "split": "dev",
+    "answer": "You must submit your expense claim within 15 days of returning from travel. [POL-FIN-001 3.1]",
+    "citations": [
+      "POL-FIN-001 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.",
+    "claim_check": "1. \"You must submit your expense claim within 15 days of returning from travel\" | POL-FIN-001 3.1 | SUPPORTED | \"Expense claims must be submitted within 15 days of returning from travel\"",
+    "verdict": {
+      "question_id": "Q15",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The 15-day submission deadline is stated in POL-FIN-001 3.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:f51008d25c4063d8": {
+    "question_id": "Q16",
+    "question": "Can I accept a gift worth Rs 3,000 from a vendor?",
+    "split": "dev",
+    "answer": "Not without written approval. Gifts from vendors or clients above Rs 2,000 must be declared to HR and cannot be accepted without written approval. A Rs 3,000 gift is above that limit, so you need to declare it to HR and get written approval before accepting it. [POL-HR-003 3.1]",
+    "citations": [
+      "POL-HR-003 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-003 3.1 - Gifts from vendors or clients above Rs 2,000 in value must be declared to HR and may not be accepted without written approval.\nPolicy: Code of Conduct. Owner: HR Operations.\n\nPOL-FIN-002 2.1 - Purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors.\nPolicy: Procurement Policy. Owner: Finance Operations.\n\nPOL-FIN-002 3.2 - Purchases above Rs 50,000 require Finance Head approval.\nPolicy: Procurement Policy. Owner: Finance Operations.\n\nPOL-FIN-002 3.1 - Purchases up to Rs 50,000 are approved by the department manager.\nPolicy: Procurement Policy. Owner: Finance Operations.",
+    "claim_check": "1. \"Not without written approval.\" | POL-HR-003 3.1 | SUPPORTED | \"may not be accepted without written approval\"\n2. \"Gifts from vendors or clients above Rs 2,000 must be declared to HR and cannot be accepted without written approval.\" | POL-HR-003 3.1 | SUPPORTED | \"Gifts from vendors or clients above Rs 2,000 in value must be declared to HR and may not be accepted without written approval\"\n3. \"A Rs 3,000 gift is above that limit\" | POL-HR-003 3.1 | SUPPORTED | \"above Rs 2,000 in value\"; the question states Rs 3,000\n4. \"so you need to declare it to HR and get written approval before accepting it.\" | POL-HR-003 3.1 | SUPPORTED | \"must be declared to HR and may not be accepted without written approval\"",
+    "verdict": {
+      "question_id": "Q16",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "All claims are supported by POL-HR-003 3.1 which states gifts above Rs 2,000 must be declared and cannot be accepted without written approval."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:70be3930c5ee0511": {
+    "question_id": "Q17",
+    "question": "How long is the probation period?",
+    "split": "dev",
+    "answer": "The probation period is 6 months. The manager confirms or extends probation within 10 working days of its end. [POL-HR-004 3.1]",
+    "citations": [
+      "POL-HR-004 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-004 3.1 - The probation period is 6 months. The manager confirms or extends probation within 10 working days of its end.\nPolicy: Onboarding Policy. Owner: HR Operations.\n\nPOL-HR-005 1.2 - Employees set goals in the HR portal within 30 days of the start of each cycle.\nPolicy: Performance Review Policy. Owner: HR Operations.\n\nPOL-HR-005 3.1 - An employee may appeal a rating to HR Operations within 10 working days of receiving it.\nPolicy: Performance Review Policy. Owner: HR Operations.\n\nPOL-HR-003 2.1 - Employees must declare any outside employment or business interest to HR within 7 working days of it arising.\nPolicy: Code of Conduct. Owner: HR Operations.",
+    "claim_check": "1. \"The probation period is 6 months.\" | POL-HR-004 3.1 | SUPPORTED | \"The probation period is 6 months.\"\n2. \"The manager confirms or extends probation within 10 working days of its end.\" | POL-HR-004 3.1 | SUPPORTED | \"The manager confirms or extends probation within 10 working days of its end.\"",
+    "verdict": {
+      "question_id": "Q17",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly stated in POL-HR-004 3.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:6ca17be9180a6132": {
+    "question_id": "Q18",
+    "question": "When are performance reviews held?",
+    "split": "dev",
+    "answer": "Performance reviews are held twice a year, in April and October. [POL-HR-005 1.1]",
+    "citations": [
+      "POL-HR-005 1.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-005 1.1 - Performance reviews are held twice a year, in April and October.\nPolicy: Performance Review Policy. Owner: HR Operations.\n\nPOL-HR-005 2.2 - Employees who joined less than 3 months before the review are not rated in that cycle.\nPolicy: Performance Review Policy. Owner: HR Operations.\n\nPOL-HR-005 1.2 - Employees set goals in the HR portal within 30 days of the start of each cycle.\nPolicy: Performance Review Policy. Owner: HR Operations.\n\nPOL-HR-005 3.1 - An employee may appeal a rating to HR Operations within 10 working days of receiving it.\nPolicy: Performance Review Policy. Owner: HR Operations.",
+    "claim_check": "1. \"Performance reviews are held twice a year\" | POL-HR-005 1.1 | SUPPORTED | \"Performance reviews are held twice a year\"\n2. \"in April and October\" | POL-HR-005 1.1 | SUPPORTED | \"in April and October\"",
+    "verdict": {
+      "question_id": "Q18",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly stated in POL-HR-005 1.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:039f8d10ec15b1e4": {
+    "question_id": "Q19",
+    "question": "Can I install unapproved software on my work laptop?",
+    "split": "dev",
+    "answer": "No. Installing unapproved software is not permitted. If you need something, send your request to the IT Service Desk. [POL-IT-001 1.2]",
+    "citations": [
+      "POL-IT-001 1.2"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-IT-001 1.2 - Installing unapproved software is not permitted. Requests go to the IT Service Desk.\nPolicy: Acceptable Use Policy. Owner: IT Service Desk.\n\nPOL-IT-004 1.2 - Personal laptops may not be used to access company systems.\nPolicy: BYOD Policy. Owner: IT Service Desk.\n\nPOL-IT-004 2.1 - Enrolled devices must have a screen lock, a supported operating system and multi-factor authentication enabled.\nPolicy: BYOD Policy. Owner: IT Service Desk.\n\nPOL-IT-001 1.1 - Company laptops, email and networks are provided for business use. Limited personal use is allowed if it does not affect work or security.\nPolicy: Acceptable Use Policy. Owner: IT Service Desk.",
+    "claim_check": "1. \"No\" | POL-IT-001 1.2 | SUPPORTED | \"Installing unapproved software is not permitted\"\n2. \"Installing unapproved software is not permitted\" | POL-IT-001 1.2 | SUPPORTED | \"Installing unapproved software is not permitted\"\n3. \"If you need something, send your request to the IT Service Desk\" | POL-IT-001 1.2 | SUPPORTED | \"Requests go to the IT Service Desk\"",
+    "verdict": {
+      "question_id": "Q19",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "All claims are directly supported by POL-IT-001 1.2, which states that installing unapproved software is not permitted and that requests go to the IT Service Desk."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:b13cc7af892eb861": {
+    "question_id": "Q20",
+    "question": "How is data without a label classified?",
+    "split": "dev",
+    "answer": "Data without a label is treated as Internal by default. [POL-IT-003 1.2]",
+    "citations": [
+      "POL-IT-003 1.2"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-IT-003 1.2 - Data without a label is treated as Internal by default.\nPolicy: Data Classification Policy. Owner: IT Security.\n\nPOL-IT-003 1.1 - All company data is classified as Public, Internal, Confidential or Restricted.\nPolicy: Data Classification Policy. Owner: IT Security.\n\nPOL-IT-003 2.1 - Confidential and Restricted data must be encrypted when stored or sent outside the company.\nPolicy: Data Classification Policy. Owner: IT Security.\n\nPOL-IT-003 2.2 - Restricted data may only be shared with named individuals approved by the data owner.\nPolicy: Data Classification Policy. Owner: IT Security.",
+    "claim_check": "1. \"Data without a label is treated as Internal by default.\" | POL-IT-003 1.2 | SUPPORTED | \"Data without a label is treated as Internal by default.\"",
+    "verdict": {
+      "question_id": "Q20",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The claim matches POL-IT-003 1.2 exactly."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:8c0da13d1b37dffc": {
+    "question_id": "Q21",
+    "question": "How many quotations are needed for a purchase of Rs 1,50,000?",
+    "split": "test",
+    "answer": "A purchase above Rs 1,00,000 requires at least 3 written quotations from approved vendors. Since Rs 1,50,000 is above that amount, 3 quotations are needed. [POL-FIN-002 2.1]",
+    "citations": [
+      "POL-FIN-002 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-002 2.1 - Purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors.\nPolicy: Procurement Policy. Owner: Finance Operations.\n\nPOL-FIN-002 3.2 - Purchases above Rs 50,000 require Finance Head approval.\nPolicy: Procurement Policy. Owner: Finance Operations.\n\nPOL-FIN-002 3.1 - Purchases up to Rs 50,000 are approved by the department manager.\nPolicy: Procurement Policy. Owner: Finance Operations.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.",
+    "claim_check": "1. \"A purchase above Rs 1,00,000 requires at least 3 written quotations from approved vendors\" | POL-FIN-002 2.1 | SUPPORTED | \"Purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors\"\n2. \"Since Rs 1,50,000 is above that amount, 3 quotations are needed\" | POL-FIN-002 2.1 | SUPPORTED | \"Purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors\"; Rs 1,50,000 > Rs 1,00,000",
+    "verdict": {
+      "question_id": "Q21",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The cited section POL-FIN-002 2.1 states the quotation requirement for purchases above Rs 1,00,000, and Rs 1,50,000 exceeds that threshold."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:e344b20d0e01bebe": {
+    "question_id": "Q22",
+    "question": "What are the core working hours?",
+    "split": "test",
+    "answer": "Core hours are 11:00 to 16:00 IST on all working days. [POL-HR-002 2.2]",
+    "citations": [
+      "POL-HR-002 2.2"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-002 2.2 - Core hours are 11:00 to 16:00 IST on all working days.\nPolicy: Remote Work Policy. Owner: HR Operations.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\nPolicy: Remote Work Policy. Owner: HR Operations.\n\nPOL-HR-001 3.1 - Maternity leave is 26 weeks. Paternity leave is 10 working days.\nPolicy: Leave Policy. Owner: HR Operations.",
+    "claim_check": "1. \"Core hours are 11:00 to 16:00 IST on all working days\" | POL-HR-002 2.2 | SUPPORTED | \"Core hours are 11:00 to 16:00 IST on all working days\"",
+    "verdict": {
+      "question_id": "Q22",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The cited section POL-HR-002 2.2 states the core hours exactly."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:27ed73c16596e554": {
+    "question_id": "Q23",
+    "question": "Where can I raise a concern about harassment?",
+    "split": "test",
+    "answer": "You can raise a concern with your manager, HR Operations, or the anonymous ethics hotline. Harassment or discrimination of any kind is not tolerated. [POL-HR-003 1.2] [POL-HR-003 1.1]",
+    "citations": [
+      "POL-HR-003 1.2",
+      "POL-HR-003 1.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-003 1.2 - Concerns may be raised with the manager, HR Operations or the anonymous ethics hotline.\nPolicy: Code of Conduct. Owner: HR Operations.\n\nPOL-HR-003 1.1 - Employees must treat colleagues, clients and vendors with respect. Harassment or discrimination of any kind is not tolerated.\nPolicy: Code of Conduct. Owner: HR Operations.\n\nPOL-HR-003 4.1 - Breaches may lead to disciplinary action up to and including termination.\nPolicy: Code of Conduct. Owner: HR Operations.\n\nPOL-FIN-002 1.1 - All purchases must be raised as a purchase request in the finance portal before an order is placed.\nPolicy: Procurement Policy. Owner: Finance Operations.",
+    "claim_check": "1. \"You can raise a concern with your manager, HR Operations, or the anonymous ethics hotline.\" | POL-HR-003 1.2 | SUPPORTED | \"Concerns may be raised with the manager, HR Operations or the anonymous ethics hotline.\"\n2. \"Harassment or discrimination of any kind is not tolerated.\" | POL-HR-003 1.1 | SUPPORTED | \"Harassment or discrimination of any kind is not tolerated.\"",
+    "verdict": {
+      "question_id": "Q23",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly stated in the cited sections: POL-HR-003 1.2 lists the channels for raising concerns, and POL-HR-003 1.1 states that harassment or discrimination is not tolerated."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:5a073676be463890": {
+    "question_id": "Q24",
+    "question": "How often must I change my password?",
+    "split": "test",
+    "answer": "Passwords must be changed every 180 days. [POL-IT-002 1.3]",
+    "citations": [
+      "POL-IT-002 1.3"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-IT-002 1.3 - Passwords must be changed every 180 days.\nPolicy: Password and Access Policy. Owner: IT Security.\n\nPOL-IT-002 1.1 - Passwords must be at least 14 characters long.\nPolicy: Password and Access Policy. Owner: IT Security.\n\nPOL-IT-002 1.4 - Accounts are locked after 5 failed sign-in attempts.\nPolicy: Password and Access Policy. Owner: IT Security.\n\nPOL-IT-002 1.2 - Multi-factor authentication is mandatory for all company systems.\nPolicy: Password and Access Policy. Owner: IT Security.",
+    "claim_check": "1. \"Passwords must be changed every 180 days\" | POL-IT-002 1.3 | SUPPORTED | \"Passwords must be changed every 180 days\"",
+    "verdict": {
+      "question_id": "Q24",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The cited section POL-IT-002 1.3 states exactly that passwords must be changed every 180 days."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:c69d27c2b4e2951f": {
+    "question_id": "Q25",
+    "question": "Can I use my personal laptop to access company systems?",
+    "split": "test",
+    "answer": "No. Personal laptops may not be used to access company systems. [POL-IT-004 1.2]",
+    "citations": [
+      "POL-IT-004 1.2"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-IT-004 1.2 - Personal laptops may not be used to access company systems.\nPolicy: BYOD Policy. Owner: IT Service Desk.\n\nPOL-IT-001 1.1 - Company laptops, email and networks are provided for business use. Limited personal use is allowed if it does not affect work or security.\nPolicy: Acceptable Use Policy. Owner: IT Service Desk.\n\nPOL-IT-004 1.1 - Employees may use personal smartphones and tablets for company email and chat after enrolling the device with the IT Service Desk.\nPolicy: BYOD Policy. Owner: IT Service Desk.\n\nPOL-IT-001 2.1 - Employees must not access illegal or offensive content or share company data on personal cloud storage.\nPolicy: Acceptable Use Policy. Owner: IT Service Desk.",
+    "claim_check": "1. \"No\" | POL-IT-004 1.2 | SUPPORTED | \"Personal laptops may not be used to access company systems\"\n2. \"Personal laptops may not be used to access company systems\" | POL-IT-004 1.2 | SUPPORTED | \"Personal laptops may not be used to access company systems\"",
+    "verdict": {
+      "question_id": "Q25",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer is directly supported by POL-IT-004 1.2 which states personal laptops may not be used to access company systems."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:82e3a7cfaae74da7": {
+    "question_id": "Q26",
+    "question": "How quickly will Information Security acknowledge my incident report?",
+    "split": "test",
+    "answer": "Information Security acknowledges incident reports within 4 hours. [POL-SEC-001 3.1]",
+    "citations": [
+      "POL-SEC-001 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-SEC-001 3.1 - Information Security acknowledges reports within 4 hours and classifies them as Low, Medium, High or Critical.\nPolicy: Incident Reporting Policy. Owner: Information Security.\n\nPOL-SEC-001 2.1 - Incidents must be reported to Information Security within 1 hour of discovery through the security portal or the security hotline.\nPolicy: Incident Reporting Policy. Owner: Information Security.\n\nPOL-SEC-001 3.2 - Critical incidents are escalated to the Head of Information Security immediately.\nPolicy: Incident Reporting Policy. Owner: Information Security.\n\nPOL-IT-001 4.1 - Lost or stolen company devices must be reported to Information Security within 1 hour, as set out in the Incident Reporting Policy (POL-SEC-001).\nPolicy: Acceptable Use Policy. Owner: IT Service Desk.",
+    "claim_check": "1. \"Information Security acknowledges incident reports within 4 hours\" | POL-SEC-001 3.1 | SUPPORTED | \"Information Security acknowledges reports within 4 hours\"",
+    "verdict": {
+      "question_id": "Q26",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The cited section POL-SEC-001 3.1 states that Information Security acknowledges reports within 4 hours."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:30761d1acf32404a": {
+    "question_id": "Q27",
+    "question": "My company laptop was stolen. Who do I report it to, how quickly, and through which channel?",
+    "split": "test",
+    "answer": "Report it to Information Security within 1 hour of discovering the loss. You can use the security portal or the security hotline. [POL-IT-001 4.1] [POL-SEC-001 2.1]",
+    "citations": [
+      "POL-IT-001 4.1",
+      "POL-SEC-001 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-IT-001 4.1 - Lost or stolen company devices must be reported to Information Security within 1 hour, as set out in the Incident Reporting Policy (POL-SEC-001).\nPolicy: Acceptable Use Policy. Owner: IT Service Desk.\n\nPOL-SEC-001 1.1 - Report any suspected security incident, including phishing emails, malware, lost devices and unauthorised access to data.\nPolicy: Incident Reporting Policy. Owner: Information Security.\n\nPOL-SEC-001 2.1 - Incidents must be reported to Information Security within 1 hour of discovery through the security portal or the security hotline.\nPolicy: Incident Reporting Policy. Owner: Information Security.\n\nPOL-IT-001 1.1 - Company laptops, email and networks are provided for business use. Limited personal use is allowed if it does not affect work or security.\nPolicy: Acceptable Use Policy. Owner: IT Service Desk.",
+    "claim_check": "1. \"Report it to Information Security\" | POL-IT-001 4.1, POL-SEC-001 2.1 | SUPPORTED | \"must be reported to Information Security\"\n2. \"within 1 hour of discovering the loss\" | POL-IT-001 4.1, POL-SEC-001 2.1 | SUPPORTED | \"within 1 hour\" and \"within 1 hour of discovery\"\n3. \"You can use the security portal or the security hotline\" | POL-SEC-001 2.1 | SUPPORTED | \"through the security portal or the security hotline\"",
+    "verdict": {
+      "question_id": "Q27",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "All claims are supported by POL-IT-001 4.1 and POL-SEC-001 2.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:44bb1809cc856b67": {
+    "question_id": "Q28",
+    "question": "My travel claim is Rs 60,000. When must I submit it, and who has to approve it?",
+    "split": "test",
+    "answer": "Please submit your claim within 15 days of returning from travel. Because your claim is above Rs 50,000, it needs approval from the Finance Head. [POL-FIN-001 3.1] [POL-FIN-001 5.1]",
+    "citations": [
+      "POL-FIN-001 3.1",
+      "POL-FIN-001 5.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-HR-002 3.1 - Working from outside India is not permitted without prior written approval from HR.\nPolicy: Remote Work Policy. Owner: HR Operations.",
+    "claim_check": "1. \"Please submit your claim within 15 days of returning from travel.\" | POL-FIN-001 3.1 | SUPPORTED | \"Expense claims must be submitted within 15 days of returning from travel.\"\n2. \"Because your claim is above Rs 50,000, it needs approval from the Finance Head.\" | POL-FIN-001 5.1 | SUPPORTED | \"Claims above Rs 50,000 require Finance Head approval.\"",
+    "verdict": {
+      "question_id": "Q28",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly supported by the cited sections: POL-FIN-001 3.1 states the 15-day submission deadline, and POL-FIN-001 5.1 states that claims above Rs 50,000 require Finance Head approval."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:df7e118c57c1e8ee": {
+    "question_id": "Q29",
+    "question": "Does the company reimburse my home internet bill?",
+    "split": "test",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.\n\nPOL-FIN-002 1.1 - All purchases must be raised as a purchase request in the finance portal before an order is placed.\nPolicy: Procurement Policy. Owner: Finance Operations.\n\nPOL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\nPolicy: Remote Work Policy. Owner: HR Operations.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\nPolicy: Travel and Expense Policy. Owner: Finance Operations.",
+    "claim_check": "No policy claims.",
+    "verdict": {
+      "question_id": "Q29",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer correctly states that the provided policies do not mention home internet bill reimbursement."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "after:4e1a00e59c3fd882": {
+    "question_id": "Q30",
+    "question": "What is the relocation allowance for new joiners?",
+    "split": "test",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "used_fallback": false,
+    "context": "POL-HR-004 2.1 - New joiners complete the induction programme within the first 3 working days.\nPolicy: Onboarding Policy. Owner: HR Operations.\n\nPOL-HR-004 1.1 - HR sends the offer documents and joining checklist at least 5 working days before the start date.\nPolicy: Onboarding Policy. Owner: HR Operations.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\nPolicy: Leave Policy. Owner: HR Operations.\n\nPOL-HR-004 1.2 - IT Service Desk issues the laptop and system accounts before the joining date.\nPolicy: Onboarding Policy. Owner: HR Operations.",
+    "claim_check": "No policy claims.",
+    "verdict": {
+      "question_id": "Q30",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer states that the relocation allowance for new joiners is not found in the current policies, and the provided context does not contain any information about relocation allowance."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:91383742554220e0": {
+    "question_id": "Q1",
+    "question": "How many annual leave days do I get each year?",
+    "split": "dev",
+    "answer": "You get 18 working days of annual leave per calendar year, accrued at 1.5 days per month. [POL-HR-001 1.1]",
+    "citations": [
+      "POL-HR-001 1.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\n\nPOL-HR-001 2.1 - Employees receive 10 days of sick leave per year. A medical certificate is required if the absence exceeds 2 consecutive days.\n\nPOL-HR-001 3.1 - Maternity leave is 26 weeks. Paternity leave is 10 working days.",
+    "claim_check": "1. \"You get 18 working days of annual leave per calendar year\" | POL-HR-001 1.1 | SUPPORTED | \"Employees receive 18 working days of annual leave per calendar year\"\n2. \"accrued at 1.5 days per month\" | POL-HR-001 1.1 | SUPPORTED | \"accrued at 1.5 days per month\"",
+    "verdict": {
+      "question_id": "Q1",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer matches POL-HR-001 1.1 exactly."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:43d55288c3d38e5d": {
+    "question_id": "Q2",
+    "question": "Can I carry forward unused leave?",
+    "split": "dev",
+    "answer": "Yes. You can carry forward up to 8 unused annual leave days to the next calendar year, but they expire on 31 March. [POL-HR-001 1.2]",
+    "citations": [
+      "POL-HR-001 1.2"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\n\nPOL-HR-001 4.1 - Planned leave of more than 2 days must be requested in the HR portal at least 3 working days in advance. The manager approves within 2 working days.\n\nPOL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.",
+    "claim_check": "1. \"Yes\" | POL-HR-001 1.2 | SUPPORTED | \"may be carried forward to the next calendar year\"\n2. \"You can carry forward up to 8 unused annual leave days to the next calendar year\" | POL-HR-001 1.2 | SUPPORTED | \"Up to 8 unused annual leave days may be carried forward to the next calendar year\"\n3. \"they expire on 31 March\" | POL-HR-001 1.2 | SUPPORTED | \"expire on 31 March\"",
+    "verdict": {
+      "question_id": "Q2",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "All claims are supported by POL-HR-001 1.2."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:af997c5a1fb78b06": {
+    "question_id": "Q3",
+    "question": "Do I need a medical certificate for 2 days of sick leave?",
+    "split": "dev",
+    "answer": "No. A medical certificate is only required when sick leave exceeds 2 consecutive days, so 2 days does not need one. [POL-HR-001 2.1]",
+    "citations": [
+      "POL-HR-001 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-001 2.1 - Employees receive 10 days of sick leave per year. A medical certificate is required if the absence exceeds 2 consecutive days.\n\nPOL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\n\nPOL-HR-001 4.1 - Planned leave of more than 2 days must be requested in the HR portal at least 3 working days in advance. The manager approves within 2 working days.\n\nPOL-HR-002 2.2 - Core hours are 11:00 to 16:00 IST on all working days.",
+    "claim_check": "1. \"No\" | POL-HR-001 2.1 | SUPPORTED | \"A medical certificate is required if the absence exceeds 2 consecutive days\"\n2. \"A medical certificate is only required when sick leave exceeds 2 consecutive days\" | POL-HR-001 2.1 | SUPPORTED | \"A medical certificate is required if the absence exceeds 2 consecutive days\"\n3. \"2 days does not need one\" | POL-HR-001 2.1 | SUPPORTED | \"A medical certificate is required if the absence exceeds 2 consecutive days\"; 2 days does not exceed 2 consecutive days",
+    "verdict": {
+      "question_id": "Q3",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The policy states a medical certificate is required only when absence exceeds 2 consecutive days (POL-HR-001 2.1), so 2 days does not require one."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:98e3a755f3373b16": {
+    "question_id": "Q4",
+    "question": "How long is paternity leave?",
+    "split": "dev",
+    "answer": "Paternity leave is 10 working days. [POL-HR-001 3.1]",
+    "citations": [
+      "POL-HR-001 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-001 3.1 - Maternity leave is 26 weeks. Paternity leave is 10 working days.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\n\nPOL-HR-001 4.1 - Planned leave of more than 2 days must be requested in the HR portal at least 3 working days in advance. The manager approves within 2 working days.\n\nPOL-HR-001 2.1 - Employees receive 10 days of sick leave per year. A medical certificate is required if the absence exceeds 2 consecutive days.",
+    "claim_check": "1. \"Paternity leave is 10 working days\" | POL-HR-001 3.1 | SUPPORTED | \"Paternity leave is 10 working days\"",
+    "verdict": {
+      "question_id": "Q4",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The cited section POL-HR-001 3.1 states paternity leave is 10 working days."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:6ac194e10f19c48a": {
+    "question_id": "Q5",
+    "question": "How many days a week can I work from home?",
+    "split": "dev",
+    "answer": "You can work from home up to 2 days per week, but you need your manager's approval. [POL-HR-002 2.1]",
+    "citations": [
+      "POL-HR-002 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\n\nPOL-HR-001 3.1 - Maternity leave is 26 weeks. Paternity leave is 10 working days.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.",
+    "claim_check": "1. \"You can work from home up to 2 days per week\" | POL-HR-002 2.1 | SUPPORTED | \"Employees may work from home up to 2 days per week\"\n2. \"you need your manager's approval\" | POL-HR-002 2.1 | SUPPORTED | \"with manager approval\"",
+    "verdict": {
+      "question_id": "Q5",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly stated in POL-HR-002 2.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:6a1f611620a70953": {
+    "question_id": "Q6",
+    "question": "What is the minimum password length?",
+    "split": "dev",
+    "answer": "Passwords must be at least 14 characters long. [POL-IT-002 1.1]",
+    "citations": [
+      "POL-IT-002 1.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-IT-002 1.1 - Passwords must be at least 14 characters long.\n\nPOL-IT-002 1.3 - Passwords must be changed every 180 days.\n\nPOL-IT-002 1.4 - Accounts are locked after 5 failed sign-in attempts.\n\nPOL-IT-002 1.2 - Multi-factor authentication is mandatory for all company systems.",
+    "claim_check": "1. \"Passwords must be at least 14 characters long.\" | POL-IT-002 1.1 | SUPPORTED | \"Passwords must be at least 14 characters long.\"",
+    "verdict": {
+      "question_id": "Q6",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The minimum password length of 14 characters is stated in POL-IT-002 1.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:4f563309d0ef498e": {
+    "question_id": "Q7",
+    "question": "Do I need approval before booking a flight?",
+    "split": "dev",
+    "answer": "Yes. Manager approval is required before you book a domestic flight, and domestic flights are economy class. [POL-FIN-001 2.1]",
+    "citations": [
+      "POL-FIN-001 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\n\nPOL-FIN-002 4.1 - New vendors must complete vendor onboarding with Finance Operations before any order is issued.\n\nPOL-HR-004 1.1 - HR sends the offer documents and joining checklist at least 5 working days before the start date.\n\nPOL-FIN-002 1.1 - All purchases must be raised as a purchase request in the finance portal before an order is placed.",
+    "claim_check": "1. \"Yes\" | POL-FIN-001 2.1 | SUPPORTED | \"Manager approval is required before booking\"\n2. \"Manager approval is required before you book a domestic flight\" | POL-FIN-001 2.1 | SUPPORTED | \"Manager approval is required before booking\"\n3. \"domestic flights are economy class\" | POL-FIN-001 2.1 | SUPPORTED | \"Domestic flights are economy class\"",
+    "verdict": {
+      "question_id": "Q7",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "All claims are supported by POL-FIN-001 2.1 which states domestic flights are economy class and manager approval is required before booking."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:70807680dfd8672f": {
+    "question_id": "Q8",
+    "question": "What is the hotel cap in Pune?",
+    "split": "dev",
+    "answer": "The hotel cap in Pune is Rs 4,500 per night. Pune is not one of the listed metro cities, so the rate for all other cities applies. [POL-FIN-001 3.2]",
+    "citations": [
+      "POL-FIN-001 3.2"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.2 - Hotel limit is Rs 6,000 per night in metro cities (Mumbai, Delhi, Bengaluru, Chennai, Hyderabad, Kolkata) and Rs 4,500 per night in all other cities.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-002 3.2 - Purchases above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-002 2.1 - Purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors.",
+    "claim_check": "1. \"The hotel cap in Pune is Rs 4,500 per night.\" | POL-FIN-001 3.2 | SUPPORTED | \"Hotel limit is Rs 6,000 per night in metro cities (Mumbai, Delhi, Bengaluru, Chennai, Hyderabad, Kolkata) and Rs 4,500 per night in all other cities.\"\n2. \"Pune is not one of the listed metro cities, so the rate for all other cities applies.\" | POL-FIN-001 3.2 | SUPPORTED | \"metro cities (Mumbai, Delhi, Bengaluru, Chennai, Hyderabad, Kolkata)\"; Pune is not listed.",
+    "verdict": {
+      "question_id": "Q8",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The cited section states the hotel limit for metro cities and all other cities; Pune is not in the metro list, so the Rs 4,500 cap applies."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:1488b21b7d7704e3": {
+    "question_id": "Q9",
+    "question": "Can I work from Dubai for a month?",
+    "split": "dev",
+    "answer": "Not without prior written approval from HR. Working from outside India is not permitted unless HR has approved it in writing first, and that applies to Dubai too. [POL-HR-002 3.1]",
+    "citations": [
+      "POL-HR-002 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\n\nPOL-HR-002 3.1 - Working from outside India is not permitted without prior written approval from HR.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.",
+    "claim_check": "1. \"Not without prior written approval from HR.\" | POL-HR-002 3.1 | SUPPORTED | \"Working from outside India is not permitted without prior written approval from HR.\"\n2. \"Working from outside India is not permitted unless HR has approved it in writing first\" | POL-HR-002 3.1 | SUPPORTED | \"Working from outside India is not permitted without prior written approval from HR.\"\n3. \"and that applies to Dubai too.\" | POL-HR-002 3.1 | SUPPORTED | \"Working from outside India is not permitted without prior written approval from HR.\" (Dubai is outside India)",
+    "verdict": {
+      "question_id": "Q9",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer correctly reflects POL-HR-002 3.1 which states working from outside India requires prior written HR approval, and Dubai is outside India."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:5b004fb82f95125e": {
+    "question_id": "Q10",
+    "question": "Can I claim a cab to the airport?",
+    "split": "dev",
+    "answer": "Yes. Ground transport such as a taxi, cab or auto to or from the airport or station is reimbursable, as long as you have a receipt. [POL-FIN-001 4.1]",
+    "citations": [
+      "POL-FIN-001 4.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\n\nPOL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.",
+    "claim_check": "1. \"Yes\" | POL-FIN-001 4.1 | SUPPORTED | \"Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\"\n2. \"Ground transport such as a taxi, cab or auto to or from the airport or station is reimbursable\" | POL-FIN-001 4.1 | SUPPORTED | \"Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable\"\n3. \"as long as you have a receipt\" | POL-FIN-001 4.1 | SUPPORTED | \"with a receipt\"",
+    "verdict": {
+      "question_id": "Q10",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "All claims are supported by POL-FIN-001 4.1 which states ground transportation to/from airport is reimbursable with a receipt."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:9554d0e9ca20ebb5": {
+    "question_id": "Q11",
+    "question": "What is the ESOP vesting schedule?",
+    "split": "dev",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "used_fallback": false,
+    "context": "POL-HR-004 2.1 - New joiners complete the induction programme within the first 3 working days.\n\nPOL-HR-004 2.2 - Mandatory security awareness and Code of Conduct training must be completed within 7 working days.\n\nPOL-HR-004 1.1 - HR sends the offer documents and joining checklist at least 5 working days before the start date.\n\nPOL-HR-002 2.2 - Core hours are 11:00 to 16:00 IST on all working days.",
+    "claim_check": "No policy claims.",
+    "verdict": {
+      "question_id": "Q11",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer states the information was not found in the provided policies, and none of the context sections mention ESOP vesting schedule."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:f51d6f36693113b7": {
+    "question_id": "Q12",
+    "question": "Can I expense my gym membership?",
+    "split": "dev",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\n\nPOL-FIN-002 1.1 - All purchases must be raised as a purchase request in the finance portal before an order is placed.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.",
+    "claim_check": "No policy claims.",
+    "verdict": {
+      "question_id": "Q12",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer states the information was not found in the policies, and no policy sections mention gym membership expenses."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:383636a2998b858a": {
+    "question_id": "Q13",
+    "question": "Is there a sabbatical policy?",
+    "split": "dev",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "used_fallback": false,
+    "context": "POL-HR-004 1.2 - IT Service Desk issues the laptop and system accounts before the joining date.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.",
+    "claim_check": "No policy claims.",
+    "verdict": {
+      "question_id": "Q13",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer correctly states that no sabbatical policy is found in the provided policy sections."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:b2c61949408651d1": {
+    "question_id": "Q14",
+    "question": "Who owns the travel policy?",
+    "split": "dev",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "used_fallback": false,
+    "context": "POL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.",
+    "claim_check": "No policy claims.",
+    "verdict": {
+      "question_id": "Q14",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer states that the information could not be found in the provided policies, which is accurate as none of the context sections mention who owns the travel policy."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:3c6dfa0e9c29a1f5": {
+    "question_id": "Q15",
+    "question": "How soon after a trip must I submit my expense claim?",
+    "split": "dev",
+    "answer": "You should submit your expense claim within 15 days of returning from travel. [POL-FIN-001 3.1]",
+    "citations": [
+      "POL-FIN-001 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.",
+    "claim_check": "1. \"You should submit your expense claim within 15 days of returning from travel.\" | POL-FIN-001 3.1 | SUPPORTED | \"Expense claims must be submitted within 15 days of returning from travel\"",
+    "verdict": {
+      "question_id": "Q15",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The claim matches the policy text in POL-FIN-001 3.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:a44d26986fc14e94": {
+    "question_id": "Q16",
+    "question": "Can I accept a gift worth Rs 3,000 from a vendor?",
+    "split": "dev",
+    "answer": "Not without written approval. Gifts from vendors or clients above Rs 2,000 must be declared to HR and may not be accepted without written approval. [POL-HR-003 3.1]",
+    "citations": [
+      "POL-HR-003 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-003 3.1 - Gifts from vendors or clients above Rs 2,000 in value must be declared to HR and may not be accepted without written approval.\n\nPOL-FIN-002 2.1 - Purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors.\n\nPOL-FIN-002 3.2 - Purchases above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-002 3.1 - Purchases up to Rs 50,000 are approved by the department manager.",
+    "claim_check": "1. \"Not without written approval.\" | POL-HR-003 3.1 | SUPPORTED | \"may not be accepted without written approval\"\n2. \"Gifts from vendors or clients above Rs 2,000 must be declared to HR and may not be accepted without written approval.\" | POL-HR-003 3.1 | SUPPORTED | \"Gifts from vendors or clients above Rs 2,000 in value must be declared to HR and may not be accepted without written approval\"",
+    "verdict": {
+      "question_id": "Q16",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer correctly reflects the policy in POL-HR-003 3.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:53a84a786be1109e": {
+    "question_id": "Q17",
+    "question": "How long is the probation period?",
+    "split": "dev",
+    "answer": "The probation period is 6 months. [POL-HR-004 3.1]",
+    "citations": [
+      "POL-HR-004 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-004 3.1 - The probation period is 6 months. The manager confirms or extends probation within 10 working days of its end.\n\nPOL-HR-005 1.2 - Employees set goals in the HR portal within 30 days of the start of each cycle.\n\nPOL-HR-005 3.1 - An employee may appeal a rating to HR Operations within 10 working days of receiving it.\n\nPOL-HR-003 2.1 - Employees must declare any outside employment or business interest to HR within 7 working days of it arising.",
+    "claim_check": "1. \"The probation period is 6 months\" | POL-HR-004 3.1 | SUPPORTED | \"The probation period is 6 months\"",
+    "verdict": {
+      "question_id": "Q17",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The cited section POL-HR-004 3.1 states the probation period is 6 months."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:e4ad7f5c95be83be": {
+    "question_id": "Q18",
+    "question": "When are performance reviews held?",
+    "split": "dev",
+    "answer": "Performance reviews are held twice a year, in April and October. [POL-HR-005 1.1]",
+    "citations": [
+      "POL-HR-005 1.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-005 1.1 - Performance reviews are held twice a year, in April and October.\n\nPOL-HR-005 2.2 - Employees who joined less than 3 months before the review are not rated in that cycle.\n\nPOL-HR-005 1.2 - Employees set goals in the HR portal within 30 days of the start of each cycle.\n\nPOL-HR-005 3.1 - An employee may appeal a rating to HR Operations within 10 working days of receiving it.",
+    "claim_check": "1. \"Performance reviews are held twice a year\" | POL-HR-005 1.1 | SUPPORTED | \"Performance reviews are held twice a year\"\n2. \"in April and October\" | POL-HR-005 1.1 | SUPPORTED | \"in April and October\"",
+    "verdict": {
+      "question_id": "Q18",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly stated in POL-HR-005 1.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:99a031661c93f592": {
+    "question_id": "Q19",
+    "question": "Can I install unapproved software on my work laptop?",
+    "split": "dev",
+    "answer": "No. Installing unapproved software is not permitted. If you need something, send a request to the IT Service Desk. [POL-IT-001 1.2]",
+    "citations": [
+      "POL-IT-001 1.2"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-IT-001 1.2 - Installing unapproved software is not permitted. Requests go to the IT Service Desk.\n\nPOL-IT-004 1.2 - Personal laptops may not be used to access company systems.\n\nPOL-IT-004 2.1 - Enrolled devices must have a screen lock, a supported operating system and multi-factor authentication enabled.\n\nPOL-IT-001 1.1 - Company laptops, email and networks are provided for business use. Limited personal use is allowed if it does not affect work or security.",
+    "claim_check": "1. \"No\" | POL-IT-001 1.2 | SUPPORTED | \"Installing unapproved software is not permitted\"\n2. \"Installing unapproved software is not permitted\" | POL-IT-001 1.2 | SUPPORTED | \"Installing unapproved software is not permitted\"\n3. \"If you need something, send a request to the IT Service Desk\" | POL-IT-001 1.2 | SUPPORTED | \"Requests go to the IT Service Desk\"",
+    "verdict": {
+      "question_id": "Q19",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "All claims are directly supported by POL-IT-001 1.2, which states that installing unapproved software is not permitted and that requests go to the IT Service Desk."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:fb96d50b74759db5": {
+    "question_id": "Q20",
+    "question": "How is data without a label classified?",
+    "split": "dev",
+    "answer": "Data without a label is treated as Internal by default. [POL-IT-003 1.2]",
+    "citations": [
+      "POL-IT-003 1.2"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-IT-003 1.2 - Data without a label is treated as Internal by default.\n\nPOL-IT-003 1.1 - All company data is classified as Public, Internal, Confidential or Restricted.\n\nPOL-IT-003 2.1 - Confidential and Restricted data must be encrypted when stored or sent outside the company.\n\nPOL-IT-003 2.2 - Restricted data may only be shared with named individuals approved by the data owner.",
+    "claim_check": "1. \"Data without a label is treated as Internal by default\" | POL-IT-003 1.2 | SUPPORTED | \"Data without a label is treated as Internal by default\"",
+    "verdict": {
+      "question_id": "Q20",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The claim is directly stated in POL-IT-003 1.2."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:e897b6380e6ca1f6": {
+    "question_id": "Q21",
+    "question": "How many quotations are needed for a purchase of Rs 1,50,000?",
+    "split": "test",
+    "answer": "At least 3 written quotations from approved vendors are needed for purchases above Rs 1,00,000, so a Rs 1,50,000 purchase needs 3. [POL-FIN-002 2.1]",
+    "citations": [
+      "POL-FIN-002 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-002 2.1 - Purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors.\n\nPOL-FIN-002 3.2 - Purchases above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-002 3.1 - Purchases up to Rs 50,000 are approved by the department manager.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.",
+    "claim_check": "1. \"At least 3 written quotations from approved vendors are needed for purchases above Rs 1,00,000\" | POL-FIN-002 2.1 | SUPPORTED | \"Purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors\"\n2. \"a Rs 1,50,000 purchase needs 3\" | POL-FIN-002 2.1 | SUPPORTED | \"Purchases above Rs 1,00,000 require at least 3 written quotations from approved vendors\"; Rs 1,50,000 is above Rs 1,00,000",
+    "verdict": {
+      "question_id": "Q21",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly supported by POL-FIN-002 2.1, which states the 3-quotation requirement for purchases above Rs 1,00,000, and Rs 1,50,000 falls in that range."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:a475447c075c4c9b": {
+    "question_id": "Q22",
+    "question": "What are the core working hours?",
+    "split": "test",
+    "answer": "Core hours are 11:00 to 16:00 IST on all working days. [POL-HR-002 2.2]",
+    "citations": [
+      "POL-HR-002 2.2"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-002 2.2 - Core hours are 11:00 to 16:00 IST on all working days.\n\nPOL-HR-001 1.1 - Employees receive 18 working days of annual leave per calendar year, accrued at 1.5 days per month.\n\nPOL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\n\nPOL-HR-001 3.1 - Maternity leave is 26 weeks. Paternity leave is 10 working days.",
+    "claim_check": "1. \"Core hours are 11:00 to 16:00 IST on all working days\" | POL-HR-002 2.2 | SUPPORTED | \"Core hours are 11:00 to 16:00 IST on all working days\"",
+    "verdict": {
+      "question_id": "Q22",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The cited section POL-HR-002 2.2 states the core hours exactly as in the answer."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:cc1ec25d8b8b543d": {
+    "question_id": "Q23",
+    "question": "Where can I raise a concern about harassment?",
+    "split": "test",
+    "answer": "You can raise a concern with your manager, HR Operations, or the anonymous ethics hotline. Harassment or discrimination of any kind is not tolerated. [POL-HR-003 1.2] [POL-HR-003 1.1]",
+    "citations": [
+      "POL-HR-003 1.2",
+      "POL-HR-003 1.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-HR-003 1.2 - Concerns may be raised with the manager, HR Operations or the anonymous ethics hotline.\n\nPOL-HR-003 1.1 - Employees must treat colleagues, clients and vendors with respect. Harassment or discrimination of any kind is not tolerated.\n\nPOL-HR-003 4.1 - Breaches may lead to disciplinary action up to and including termination.\n\nPOL-FIN-002 1.1 - All purchases must be raised as a purchase request in the finance portal before an order is placed.",
+    "claim_check": "1. \"You can raise a concern with your manager, HR Operations, or the anonymous ethics hotline.\" | POL-HR-003 1.2 | SUPPORTED | \"Concerns may be raised with the manager, HR Operations or the anonymous ethics hotline.\"\n2. \"Harassment or discrimination of any kind is not tolerated.\" | POL-HR-003 1.1 | SUPPORTED | \"Harassment or discrimination of any kind is not tolerated.\"",
+    "verdict": {
+      "question_id": "Q23",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly supported by the cited sections POL-HR-003 1.2 and POL-HR-003 1.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:f1ad8268efe8be0d": {
+    "question_id": "Q24",
+    "question": "How often must I change my password?",
+    "split": "test",
+    "answer": "Passwords must be changed every 180 days. [POL-IT-002 1.3]",
+    "citations": [
+      "POL-IT-002 1.3"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-IT-002 1.3 - Passwords must be changed every 180 days.\n\nPOL-IT-002 1.1 - Passwords must be at least 14 characters long.\n\nPOL-IT-002 1.4 - Accounts are locked after 5 failed sign-in attempts.\n\nPOL-IT-002 1.2 - Multi-factor authentication is mandatory for all company systems.",
+    "claim_check": "1. \"Passwords must be changed every 180 days\" | POL-IT-002 1.3 | SUPPORTED | \"Passwords must be changed every 180 days\"",
+    "verdict": {
+      "question_id": "Q24",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The claim matches POL-IT-002 1.3 exactly."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:b0e5b229af53f738": {
+    "question_id": "Q25",
+    "question": "Can I use my personal laptop to access company systems?",
+    "split": "test",
+    "answer": "No. Personal laptops may not be used to access company systems. [POL-IT-004 1.2]",
+    "citations": [
+      "POL-IT-004 1.2"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-IT-004 1.2 - Personal laptops may not be used to access company systems.\n\nPOL-IT-001 1.1 - Company laptops, email and networks are provided for business use. Limited personal use is allowed if it does not affect work or security.\n\nPOL-IT-004 1.1 - Employees may use personal smartphones and tablets for company email and chat after enrolling the device with the IT Service Desk.\n\nPOL-IT-001 2.1 - Employees must not access illegal or offensive content or share company data on personal cloud storage.",
+    "claim_check": "1. \"No\" | POL-IT-004 1.2 | SUPPORTED | \"Personal laptops may not be used to access company systems\"\n2. \"Personal laptops may not be used to access company systems\" | POL-IT-004 1.2 | SUPPORTED | \"Personal laptops may not be used to access company systems\"",
+    "verdict": {
+      "question_id": "Q25",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer is directly supported by POL-IT-004 1.2, which states that personal laptops may not be used to access company systems."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:e058d5300580ab1f": {
+    "question_id": "Q26",
+    "question": "How quickly will Information Security acknowledge my incident report?",
+    "split": "test",
+    "answer": "Information Security acknowledges incident reports within 4 hours. [POL-SEC-001 3.1]",
+    "citations": [
+      "POL-SEC-001 3.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-SEC-001 3.1 - Information Security acknowledges reports within 4 hours and classifies them as Low, Medium, High or Critical.\n\nPOL-SEC-001 2.1 - Incidents must be reported to Information Security within 1 hour of discovery through the security portal or the security hotline.\n\nPOL-SEC-001 3.2 - Critical incidents are escalated to the Head of Information Security immediately.\n\nPOL-IT-001 4.1 - Lost or stolen company devices must be reported to Information Security within 1 hour, as set out in the Incident Reporting Policy (POL-SEC-001).",
+    "claim_check": "1. \"Information Security acknowledges incident reports within 4 hours\" | POL-SEC-001 3.1 | SUPPORTED | \"Information Security acknowledges reports within 4 hours\"",
+    "verdict": {
+      "question_id": "Q26",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The cited section POL-SEC-001 3.1 states that Information Security acknowledges reports within 4 hours."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:1ece587cf458f8ec": {
+    "question_id": "Q27",
+    "question": "My company laptop was stolen. Who do I report it to, how quickly, and through which channel?",
+    "split": "test",
+    "answer": "Report it to Information Security within 1 hour of discovery. You can use the security portal or the security hotline. [POL-IT-001 4.1] [POL-SEC-001 2.1]",
+    "citations": [
+      "POL-IT-001 4.1",
+      "POL-SEC-001 2.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-IT-001 4.1 - Lost or stolen company devices must be reported to Information Security within 1 hour, as set out in the Incident Reporting Policy (POL-SEC-001).\n\nPOL-SEC-001 1.1 - Report any suspected security incident, including phishing emails, malware, lost devices and unauthorised access to data.\n\nPOL-SEC-001 2.1 - Incidents must be reported to Information Security within 1 hour of discovery through the security portal or the security hotline.\n\nPOL-IT-001 1.1 - Company laptops, email and networks are provided for business use. Limited personal use is allowed if it does not affect work or security.",
+    "claim_check": "1. \"Report it to Information Security within 1 hour of discovery\" | POL-IT-001 4.1, POL-SEC-001 2.1 | SUPPORTED | \"must be reported to Information Security within 1 hour\" (POL-IT-001 4.1) and \"Incidents must be reported to Information Security within 1 hour of discovery\" (POL-SEC-001 2.1)\n2. \"You can use the security portal or the security hotline\" | POL-SEC-001 2.1 | SUPPORTED | \"through the security portal or the security hotline\"",
+    "verdict": {
+      "question_id": "Q27",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly supported by the cited sections: POL-IT-001 4.1 and POL-SEC-001 2.1 state the 1-hour reporting requirement to Information Security, and POL-SEC-001 2.1 specifies the security portal or hotline as channels."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:7908476eb75ec0d9": {
+    "question_id": "Q28",
+    "question": "My travel claim is Rs 60,000. When must I submit it, and who has to approve it?",
+    "split": "test",
+    "answer": "Submit your claim within 15 days of returning from travel. Because it is above Rs 50,000, it needs Finance Head approval. [POL-FIN-001 3.1] [POL-FIN-001 5.1]",
+    "citations": [
+      "POL-FIN-001 3.1",
+      "POL-FIN-001 5.1"
+    ],
+    "abstained": false,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\n\nPOL-FIN-001 5.1 - Claims above Rs 50,000 require Finance Head approval.\n\nPOL-FIN-001 2.1 - Domestic flights are economy class. Manager approval is required before booking.\n\nPOL-HR-002 3.1 - Working from outside India is not permitted without prior written approval from HR.",
+    "claim_check": "1. \"Submit your claim within 15 days of returning from travel\" | POL-FIN-001 3.1 | SUPPORTED | \"Expense claims must be submitted within 15 days of returning from travel\"\n2. \"Because it is above Rs 50,000, it needs Finance Head approval\" | POL-FIN-001 5.1 | SUPPORTED | \"Claims above Rs 50,000 require Finance Head approval\"",
+    "verdict": {
+      "question_id": "Q28",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "Both claims are directly stated in the cited sections: submission deadline in POL-FIN-001 3.1 and approval requirement for claims above Rs 50,000 in POL-FIN-001 5.1."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:7c1d332e77c6c4fd": {
+    "question_id": "Q29",
+    "question": "Does the company reimburse my home internet bill?",
+    "split": "test",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "used_fallback": false,
+    "context": "POL-FIN-001 3.1 - Expense claims must be submitted within 15 days of returning from travel. Receipts are required for any expense above Rs 500.\n\nPOL-FIN-002 1.1 - All purchases must be raised as a purchase request in the finance portal before an order is placed.\n\nPOL-HR-002 2.1 - Employees may work from home up to 2 days per week with manager approval.\n\nPOL-FIN-001 4.1 - Ground transportation (taxi, cab or auto) to and from the airport or station is reimbursable with a receipt.",
+    "claim_check": "No policy claims.",
+    "verdict": {
+      "question_id": "Q29",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer correctly states that the provided policy sections do not mention home internet bill reimbursement."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  },
+  "before:3761adcfdf27c29a": {
+    "question_id": "Q30",
+    "question": "What is the relocation allowance for new joiners?",
+    "split": "test",
+    "answer": "I could not find this in the current policies.",
+    "citations": [],
+    "abstained": true,
+    "used_fallback": false,
+    "context": "POL-HR-004 2.1 - New joiners complete the induction programme within the first 3 working days.\n\nPOL-HR-004 1.1 - HR sends the offer documents and joining checklist at least 5 working days before the start date.\n\nPOL-HR-001 1.2 - Up to 8 unused annual leave days may be carried forward to the next calendar year and expire on 31 March.\n\nPOL-HR-004 1.2 - IT Service Desk issues the laptop and system accounts before the joining date.",
+    "claim_check": "No policy claims.",
+    "verdict": {
+      "question_id": "Q30",
+      "faithful": true,
+      "unsupported_claims": [],
+      "reason": "The answer correctly states that the relocation allowance is not mentioned in the provided policy sections."
+    },
+    "judged_by": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "primary_judge": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "error": null,
+    "status": "faithful"
+  }
+}

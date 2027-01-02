@@ -40,7 +40,6 @@ if str(ROOT) not in sys.path:
 
 from faithfulness_eval import (
     DEFAULT_DELAY_SECONDS,
-    PROMPT_PATH,
     EvalRun,
     Record,
     cell,
@@ -55,6 +54,8 @@ ERROR_ANSWERS_PATH = ROOT / "eval" / "judge_error_answers.json"
 ERROR_RESULTS_PATH = ROOT / "docs" / "judge_error_results.json"
 ERROR_SHEET_PATH = ROOT / "docs" / "human_faithfulness_labels_errors.md"
 REPORT_PATH = ROOT / "docs" / "judge_agreement.md"
+# Fixed: the frozen verdicts that the labels are compared with were made with v1.
+PROMPT_PATH = ROOT / "prompts" / "judge_faithfulness_v1.txt"
 SELECTED_IDS = ("Q3", "Q7", "Q8", "Q9", "Q14", "Q16", "Q21", "Q23", "Q27", "Q28")
 LABELS = {"faithful": True, "not faithful": False, "unfaithful": False}
 

@@ -94,6 +94,20 @@ All with `anthropic/claude-haiku-5.5`. "Correct" means that the answer gives the
 - **Side effect of rule 7:** it makes such statements more common, so more verdicts like this are possible. In Q9 the added sentence was not needed.
 - The verdict is kept as given. No answer or judge rule was changed because of it.
 
-## Open task
+## Judge prompt v2
 
-- [ ] Run `eval/rejudge_v2.py` to judge the old and new answers with `prompts/judge_faithfulness_v2.txt`, which adds a rule for "the policy does not mention" statements. Check the 10 controls first; use v2 only if it still rejects every planted mistake. Until then the evaluation uses v1.
+- [x] Run `eval/rejudge_v2.py` to judge the old and new answers with `prompts/judge_faithfulness_v2.txt`, which adds a rule for "the policy does not mention" statements. Check the 10 controls first; use v2 only if it still rejects every planted mistake. Until then the evaluation uses v1.
+
+**Done 2027-01-02, run by Keziah Irene: the evaluation now uses v2.** Full results: `docs/judge_v2_comparison.md`.
+
+| Answers | v1 faithful | v2 faithful |
+|---|---|---|
+| Before the fixes | 30 of 30 | 30 of 30 |
+| After the fixes | 29 of 30 | 30 of 30 |
+| Controls judged correctly | 5 of 5 (only A1 to A5 were run) | 10 of 10 |
+
+- **Condition met:** v2 rejected all 8 wrong controls, including the 5 planted mistakes, and accepted the 2 correct ones.
+- **One verdict changed:** Q9 is now faithful, which agrees with the human check.
+- **Q9 may be partly chance.** v1 had also rejected "Dubai is outside India" and "you would need that approval first", which the new rule does not cover. Each answer was judged once per prompt.
+- **This tests the judge, not the current app.** The answers were saved before the answer token limit was raised to 1,000.
+- `docs/faithfulness_results.md` still holds the v1 verdicts. The next run of `eval/faithfulness_eval.py` backs them up and judges the saved answers again with v2.
