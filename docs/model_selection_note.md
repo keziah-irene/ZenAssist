@@ -16,7 +16,7 @@ Why the decision changed:
 - **The Day 6 reason for Sonnet no longer applies.** Sonnet was chosen for shorter answers without context. With context and the 80-word rule, Haiku's answers were already short.
 
 **Limits of this evidence:**
-- Sonnet was not run on the Day 8 questions, so this shows Haiku is good enough, not that it is better than Sonnet.
+- **Known limit: Sonnet not tested with policy text.** It was not run on the Day 8 questions, so this shows Haiku is good enough, not that it is better than Sonnet.
 - Each question ran once, and the context was supplied by hand rather than retrieved.
 - Confirm the choice on the Day 13 golden set once RAG is in place (section 5). Switch back to Sonnet if Haiku's accuracy or citations fall short there.
 

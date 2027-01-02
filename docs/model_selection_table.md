@@ -92,6 +92,7 @@ Using a different model for each step needs a code change. `.env.example` lists 
 
 ## Limits of the evidence
 
+- **Known limit: Sonnet not tested with policy text.** Sonnet and Haiku were compared only on Day 6, without policy text.
 - The three days used different prompts, questions and amounts of policy text, so do not compare latency between days.
 - Day 6 had one run per question and no policy text. It does not show which model answers policy questions better.
 - The Day 9 log is not committed, so its latency can only be checked on the machine that has the log.

@@ -51,7 +51,7 @@ Caching only pays back if the prompt is reused before it expires. With the 5-min
 
 | Work | Decision | Reasoning |
 |---|---|---|
-| **Sonnet and Haiku comparison on the 30 golden questions** | **Best use** | Nobody is waiting, and Sonnet costs 20 times more per token than Haiku. Half price makes this missing test easier to afford |
+| **Sonnet and Haiku comparison on the 30 golden questions** | **Best use** | Nobody is waiting, and Sonnet costs 20 times more per token than Haiku. Known limit: Sonnet not tested with policy text; half price makes that test easier to afford |
 | **Faithfulness judging with a paid Claude model** | **Useful** | One independent request per answer. The only logged Sonnet judge call cost $0.0106, so 30 answers would cost about $0.32, or about $0.16 in a batch |
 | **Answer and prompt evaluations** (`eval/`) | **Useful for larger runs** | The questions are independent. The saving is very small with Haiku, so it is not worth new code for small runs |
 | **Intent classification accuracy** | **Useful for larger runs** | Each message is classified on its own. The same test cannot measure latency in a batch |

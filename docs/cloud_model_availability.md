@@ -1,12 +1,12 @@
 # Cloud Model Availability
 
-**Checked:** 2027-01-02, from provider documentation. No model was deployed or called, and no Azure subscription was checked.
+**Checked:** 2027-01-02, from provider documentation. No model was deployed or called, and there is no Azure subscription to check yet.
 
 ## Summary
 
 - **Haiku 5.5 and Sonnet 5.6 are both listed in Microsoft Foundry** (Azure) as generally available.
 - **They are not listed for any Indian or other Asia Pacific region in Foundry.** They are listed for US regions such as East US 2.
-- **Whether ZenAssist can use them is not confirmed.** That depends on the Azure subscription, its quota and a test deployment.
+- **Whether ZenAssist can use them is not confirmed.** There is no Azure subscription yet. It depends on a paid account, its quota and a test deployment.
 - **The judge model, Nemotron 3 Ultra, was not found** in the Foundry model lists.
 
 "Listed" below means that the provider's page names the model. It does not mean that it works in our account.
@@ -54,9 +54,9 @@ The page warns that the default limit can be zero, so check the real quota in th
 
 | # | Assumption | Status | How to verify |
 |---|---|---|---|
-| 1 | Our Azure subscription can buy Claude models | **Not verified** | Ask the subscription owner for its type. CSP would rule it out |
-| 2 | India is a supported country for buying and using Claude | **Not verified.** The two country lists could not be opened during this check | Open [Anthropic's list](https://www.anthropic.com/supported-countries) and the [Foundry region policy](https://aka.ms/supported_anthropic_regions) |
-| 3 | We have enough quota | **Not verified** | Check the quota page in the Foundry portal |
+| 1 | Our Azure subscription can buy Claude models | **Not possible yet.** There is no Azure subscription. The developer will create an account later | Create a paid pay-as-you-go account. A free trial cannot buy Claude |
+| 2 | India is a supported country for buying and using Claude | **India is listed.** Checked by the developer on 2027-01-02 | Confirm the billing country when the Azure account is created. Lists: [Anthropic](https://www.anthropic.com/supported-countries), [Foundry region policy](https://aka.ms/supported_anthropic_regions) |
+| 3 | We have enough quota | **Not verified.** Needs the Azure account first | Check the quota page in the Foundry portal |
 | 4 | Employee questions and policy text may be processed outside India | **Not verified.** Needs a decision, because Foundry lists no Indian region for Claude | Ask IT Security and Legal |
 | 5 | Haiku 5.5 hosted on Azure can be deployed as Global Standard | **Sources conflict.** M1 and M3 say yes. The region table in M2 shows only the Anthropic-hosted version | Try it in the Foundry portal |
 | 6 | The current code works with Foundry | **Not verified.** `claude_client.py` is written for OpenRouter through the OpenAI SDK | Test one call with synthetic data, after approval |
@@ -66,10 +66,10 @@ The page warns that the default limit can be zero, so check the real quota in th
 
 ## What this means for ZenAssist
 
-- **Do not plan on Azure-hosted Claude yet.** Settle items 1 to 4 first, because any one of them could rule it out.
+- **Do not plan on Azure-hosted Claude yet.** Settle items 1, 3 and 4 first, because any one of them could rule it out.
 - **The app and the model do not need the same cloud.** ZenAssist could run on Azure and still call the model elsewhere. The approved provider and data location would still need agreement.
 - **If data must stay in India,** Bedrock is the only option found so far. It lists an India profile for both models that routes between Mumbai and Hyderabad (B1, B2). Access from our account is not verified.
-- **ADR 0001 does not change.** Both of its models are listed on Azure. Sonnet still has to pass the quality test first.
+- **ADR 0001 does not change.** Both of its models are listed on Azure. Known limit: Sonnet not tested with policy text, so it still has to pass the quality test first.
 - **Batch savings would not apply on Foundry.** The [caching and batch evaluation](caching_and_batch_evaluation.md) assumes OpenRouter.
 
 ## Sources

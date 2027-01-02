@@ -60,7 +60,7 @@ All results below are for Haiku 5.5.
 This is calculated, not measured, and rounded. It uses the Day 16 costs for policy questions and assumes that Sonnet uses the same number of tokens as Haiku. The cost is affordable either way, so answer quality and API access should decide.
 
 **Limits of this evidence**
-- **Sonnet:** its only comparison with Haiku was 5 questions on Day 6 without policy text. Both models declined all 5, at similar speed (2.03 s and 2.12 s).
+- **Known limit: Sonnet not tested with policy text.** Its only comparison with Haiku was 5 questions on Day 6 without policy text. Both models declined all 5, at similar speed (2.03 s and 2.12 s).
 - **Faithful does not mean correct.** Before a fix, "not found" was judged faithful for a question the policies could answer (Q14). The judge is also a model and can be wrong.
 - **Small samples.** There were 15 routing messages, mostly written by AI, and 30 golden questions. Real messages may score lower.
 - **Day 9 came before policy search,** so its token counts are not those of today's answers.
