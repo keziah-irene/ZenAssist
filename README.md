@@ -93,6 +93,7 @@ The API uses the same function in `POST /ask` and `POST /ask/stream`.
 | Setting | Where | Value |
 |---|---|---|
 | Retriever | `RETRIEVER` in `.env` | `vector` (default), `hybrid`, `rerank`, `rewrite` or `filter` |
+| Dry run | `DRY_RUN` in `.env` | `false` (default), or `true` to show the ticket that would be created without creating it |
 | Chunks per question | `RAG_TOP_K` in `app/rag.py` | 4 |
 | Lowest score to answer | `MIN_RETRIEVAL_SCORE` in `app/rag_answer.py` | 0.55 |
 | Prompt | `PROMPT_PATH` in `app/rag.py` | `prompts/answer_v3.txt` |
@@ -115,7 +116,13 @@ The API uses the same function in `POST /ask` and `POST /ask/stream`.
 | `app.rag` | DEBUG | Chunk IDs, prompt file and prompt length |
 | `app.rag_answer` | INFO | Request ID, whether it abstained, confidence, number of citations, best score |
 
-These messages never contain the question, the answer or policy text. INFO and DEBUG messages are hidden until logging is turned on, for example in a script:
+`logs/agent_decisions.jsonl` holds every agent decision: the message, intent, tool, arguments and result. It contains what users wrote, so keep it private. Replay the latest conversation, or one by its ID, without calling a model or running a tool:
+
+```
+python -m app.decision_log [conversation_id]
+```
+
+The messages in the table above never contain the question, the answer or policy text. INFO and DEBUG messages are hidden until logging is turned on, for example in a script:
 
 ```python
 import logging

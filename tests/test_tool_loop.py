@@ -15,12 +15,15 @@ import pytest
 
 import claude_client
 from app import tool_loop
+from app.models import TicketArguments
 from app.retrieval import InvalidQueryError, SearchResult
+from app.ticket_confirmation import DRAFT_DROPPED_NOTE, TICKET_CANCELLED_REPLY
 from app.tool_loop import (
-    MAX_TOOL_ROUNDS,
+    MAX_TOOL_CALLS,
     NO_CONTEXT,
     TOOL_ARGUMENTS,
     TOOL_FUNCTIONS,
+    TOOL_LIMIT_ERROR,
     UNEXPECTED_ERROR,
     UNRELIABLE_ANSWER,
     ToolLoopError,
@@ -30,7 +33,8 @@ from app.tools import TOOL_DEFINITIONS
 from claude_client import ClaudeClientError
 
 OWNER_CALL = ("get_policy_owner", '{"doc_id": "POL-FIN-001"}')
-TICKET_CALL = ("create_ticket", '{"category": "IT", "summary": "Laptop will not start"}')
+PENDING = TicketArguments(category="IT", summary="Laptop will not start")
+TICKET_CALL = ("propose_ticket", '{"category": "IT", "summary": "Laptop will not start"}')
 
 
 def completion(
@@ -122,31 +126,121 @@ def test_no_tool_is_run_if_claude_answers_directly(
     assert not tickets_in_tmp.exists()
 
 
-def test_ticket_is_created_after_a_confirming_turn(
+# ---------- tickets: propose, confirm, create ----------
+
+
+def test_ticket_is_proposed_then_created_after_yes(
     claude: Callable[..., Any], tickets_in_tmp: Path
 ) -> None:
-    requests = claude(
-        completion("Shall I create an IT ticket?"),
-        completion(calls=(TICKET_CALL,)),
-        completion("Done."),
-    )
+    requests = claude(completion(calls=(TICKET_CALL,)), completion("I can raise this with IT."))
     first = run_tool_loop("My laptop is broken, please raise a ticket")
+    assert first.pending_ticket == PENDING
+    assert first.answer == (
+        "I can raise this with IT.\n\nCategory: IT\nSummary: Laptop will not start\n"
+        "Reply yes to create it or no to cancel."
+    )
     assert not tickets_in_tmp.exists()
-    second = run_tool_loop("Yes", first.messages)
 
-    assert [m["role"] for m in requests[1]["messages"]] == ["system", "user", "assistant", "user"]
-    ticket = json.loads(tickets_in_tmp.read_text(encoding="utf-8"))
+    second = run_tool_loop("Yes", first.messages, first.pending_ticket)
+    [ticket] = [json.loads(line) for line in tickets_in_tmp.read_text("utf-8").splitlines()]
+    assert ticket.pop("user_id") == "local-user"  # saved, but not shown to Claude
     assert ticket["summary"] == "Laptop will not start"
-    assert second.tool_runs[0].result == ticket
+    assert [(run.name, run.result) for run in second.tool_runs] == [("create_ticket", ticket)]
+    assert ticket["ticket_id"] in second.answer
+    assert second.pending_ticket is None
+    assert len(requests) == 2  # no model call for the yes
+
+
+def test_dry_run_shows_the_ticket_without_creating_it(
+    claude: Callable[..., Any], tickets_in_tmp: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DRY_RUN", "true")
+    requests = claude()
+    result = run_tool_loop("yes", [], PENDING)
+    assert result.answer.startswith("Dry run: I would create this IT ticket")
+    assert "TKT-" not in str(result.messages)
+    assert "dry run: not created" in result.messages[0]["content"]  # Claude is told as well
+    assert result.pending_ticket is None
+    assert requests == []
+    assert not tickets_in_tmp.exists()
+
+
+def test_created_ticket_can_be_mentioned_later(
+    claude: Callable[..., Any], tickets_in_tmp: Path
+) -> None:
+    created = run_tool_loop("yes", [], PENDING)
+    ticket_id = created.tool_runs[0].result["ticket_id"]
+    requests = claude(completion(f"It is {ticket_id}."))
+    assert run_tool_loop("What is my ticket ID?", created.messages).answer == f"It is {ticket_id}."
+    assert len(requests) == 1  # not corrected as invented
+
+
+def test_no_cancels_the_proposal(claude: Callable[..., Any], tickets_in_tmp: Path) -> None:
+    requests = claude()
+    result = run_tool_loop("No thanks", [], PENDING)
+    assert (result.answer, result.pending_ticket) == (TICKET_CANCELLED_REPLY, None)
+    assert requests == []
+    assert not tickets_in_tmp.exists()
+
+
+@pytest.mark.parametrize("text", ["Who owns the travel policy?", "ok", "yes, but make it HR"])
+def test_any_other_reply_drops_the_proposal(
+    claude: Callable[..., Any], tickets_in_tmp: Path, text: str
+) -> None:
+    claude(completion("Sure."))
+    result = run_tool_loop(text, [], PENDING)
+    assert result.answer == f"{DRAFT_DROPPED_NOTE}\nSure."
+    assert result.pending_ticket is None
+    assert not tickets_in_tmp.exists()
+
+
+def test_yes_without_a_proposal_creates_nothing(
+    claude: Callable[..., Any], tickets_in_tmp: Path
+) -> None:
+    write_call = ("create_ticket", TICKET_CALL[1])  # Claude tries to write directly
+    requests = claude(completion(calls=(write_call,)), completion("What is the problem?"))
+    result = run_tool_loop("yes")
+    assert "no tool with that name" in requests[1]["messages"][-1]["content"]
+    assert result.pending_ticket is None
+    assert not tickets_in_tmp.exists()
+
+
+def test_proposing_on_yes_still_needs_another_yes(
+    claude: Callable[..., Any], tickets_in_tmp: Path
+) -> None:
+    claude(completion(calls=(TICKET_CALL,)), completion("Here it is."))
+    assert run_tool_loop("yes").pending_ticket == PENDING
+    assert not tickets_in_tmp.exists()
+
+
+def test_only_the_first_proposal_is_stored(
+    claude: Callable[..., Any], tickets_in_tmp: Path
+) -> None:
+    other = ("propose_ticket", '{"category": "HR", "summary": "Payslip missing"}')
+    claude(completion(calls=(TICKET_CALL, other)), completion("One at a time."))
+    result = run_tool_loop("Raise two tickets")
+    assert result.pending_ticket == PENDING
+    assert [run.failed for run in result.tool_runs] == [False, True]
+    assert "Payslip" not in result.answer
+
+
+def test_failed_save_keeps_the_proposal(
+    claude: Callable[..., Any], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("TICKETS_FILE", str(tmp_path))  # a folder, so writing fails
+    result = run_tool_loop("Yes", [], PENDING)
+    assert result.tool_runs[0].failed
+    assert result.pending_ticket == PENDING
+    assert "could not be saved" in result.answer and "try again" in result.answer
 
 
 def test_several_tools_in_one_reply(claude: Callable[..., Any], tickets_in_tmp: Path) -> None:
     requests = claude(completion("Checking.", (OWNER_CALL, TICKET_CALL)), completion("Done."))
-    result = run_tool_loop("Who owns it? And yes, create the ticket")
+    result = run_tool_loop("Who owns it? And raise a ticket")
     results = [m for m in requests[1]["messages"] if m["role"] == "tool"]
     assert [m["tool_call_id"] for m in results] == ["call_0", "call_1"]
     assert len(result.tool_runs) == 2
-    assert tickets_in_tmp.exists()
+    assert not tickets_in_tmp.exists()
 
 
 @pytest.mark.parametrize(
@@ -188,15 +282,15 @@ def spies(monkeypatch: pytest.MonkeyPatch) -> dict[str, MagicMock]:
         ("get_policy_owner", {"doc_id": "travel policy"}, "doc_id"),
         ("get_policy_owner", {"doc_id": "../POL-HR-001"}, "doc_id"),
         ("get_policy_owner", {"doc_id": "POL-HR-001", "policy_dir": "C:/"}, "policy_dir"),
-        ("create_ticket", {"summary": "Laptop broken"}, "category"),
-        ("create_ticket", {"category": "IT"}, "summary"),
-        ("create_ticket", {"category": "Legal", "summary": "Laptop broken"}, "category"),
-        ("create_ticket", {"category": ["IT"], "summary": "Laptop broken"}, "category"),
-        ("create_ticket", {"category": "IT", "summary": "     "}, "summary"),
-        ("create_ticket", {"category": "IT", "summary": "ab"}, "summary"),
-        ("create_ticket", {"category": "IT", "summary": "x" * 501}, "summary"),
-        ("create_ticket", {"category": "IT", "summary": 7}, "summary"),
-        ("create_ticket", {"category": "IT", "summary": "Help me", "status": "closed"}, "status"),
+        ("propose_ticket", {"summary": "Laptop broken"}, "category"),
+        ("propose_ticket", {"category": "IT"}, "summary"),
+        ("propose_ticket", {"category": "Legal", "summary": "Laptop broken"}, "category"),
+        ("propose_ticket", {"category": ["IT"], "summary": "Laptop broken"}, "category"),
+        ("propose_ticket", {"category": "IT", "summary": "     "}, "summary"),
+        ("propose_ticket", {"category": "IT", "summary": "ab"}, "summary"),
+        ("propose_ticket", {"category": "IT", "summary": "x" * 501}, "summary"),
+        ("propose_ticket", {"category": "IT", "summary": 7}, "summary"),
+        ("propose_ticket", {"category": "IT", "summary": "Help me", "status": "closed"}, "status"),
     ],
 )
 def test_invalid_arguments_never_reach_the_tool(
@@ -217,10 +311,10 @@ def test_invalid_arguments_never_reach_the_tool(
 def test_valid_arguments_reach_the_tool_stripped(
     claude: Callable[..., Any], spies: dict[str, MagicMock]
 ) -> None:
-    call = ("create_ticket", '{"category": "IT", "summary": "  Laptop broken "}')
+    call = ("propose_ticket", '{"category": "IT", "summary": "  Laptop broken "}')
     claude(completion(calls=(call,)), completion("Done."))
     run_tool_loop("Yes")
-    spies["create_ticket"].assert_called_once_with(category="IT", summary="Laptop broken")
+    spies["propose_ticket"].assert_called_once_with(category="IT", summary="Laptop broken")
 
 
 def test_all_requests_are_checked_before_any_tool_runs(
@@ -241,8 +335,8 @@ def test_all_requests_are_checked_before_any_tool_runs(
     monkeypatch.setattr(tool_loop, "run_tool", spy_run)
     claude(completion(calls=(TICKET_CALL, ("get_policy_owner", "{}"))), completion("Done."))
     result = run_tool_loop("Yes")
-    assert events == ["check create_ticket", "check get_policy_owner", "run create_ticket"]
-    assert "ticket_id" in result.tool_runs[0].result
+    assert events == ["check propose_ticket", "check get_policy_owner", "run propose_ticket"]
+    assert not result.tool_runs[0].failed
     assert "error" in result.tool_runs[1].result
 
 
@@ -263,18 +357,53 @@ def test_argument_models_match_the_json_schemas() -> None:
 
 
 def test_last_round_makes_claude_answer(claude: Callable[..., Any]) -> None:
-    asks = [completion(calls=(OWNER_CALL,)) for _ in range(MAX_TOOL_ROUNDS)]
+    asks = [completion(calls=(OWNER_CALL,)) for _ in range(MAX_TOOL_CALLS)]
     requests = claude(*asks, completion("Final answer."))
     assert run_tool_loop("Who owns it?").answer == "Final answer."
-    assert [r["tool_choice"] for r in requests] == ["auto"] * MAX_TOOL_ROUNDS + ["none"]
+    assert [r["tool_choice"] for r in requests] == ["auto"] * MAX_TOOL_CALLS + ["none"]
+
+
+@pytest.mark.parametrize("rounds", [(7,), (3, 4), (4, 1)])
+def test_only_five_tools_run_however_they_are_grouped(
+    claude: Callable[..., Any], spies: dict[str, MagicMock], rounds: tuple[int, ...]
+) -> None:
+    asks = [completion(calls=(OWNER_CALL,) * count) for count in rounds]
+    requests = claude(*asks, completion("Final answer."))
+    result = run_tool_loop("Who owns it?")
+    assert spies["get_policy_owner"].call_count == 5
+    errors = [run.result["error"] for run in result.tool_runs if run.failed]
+    assert errors == [TOOL_LIMIT_ERROR] * (sum(rounds) - 5)
+    assert requests[-1]["tool_choice"] == "none"
+    assert result.answer == "Final answer."
+
+
+def test_rejected_calls_count_towards_the_limit(
+    claude: Callable[..., Any], spies: dict[str, MagicMock]
+) -> None:
+    calls = (("get_policy_owner", "{}"),) * 4 + (OWNER_CALL,) * 2
+    claude(completion(calls=calls), completion("Done."))
+    run_tool_loop("Who owns it?")
+    assert spies["get_policy_owner"].call_count == 1
+
+
+def test_fourth_ticket_in_an_hour_is_refused(
+    claude: Callable[..., Any], tickets_in_tmp: Path
+) -> None:
+    for _ in range(3):
+        assert not run_tool_loop("yes", [], PENDING, "asha").tool_runs[0].failed
+    refused = run_tool_loop("yes", [], PENDING, "asha")
+    assert refused.tool_runs[0].failed
+    assert "limit of 3 tickets per hour" in refused.answer
+    assert not run_tool_loop("yes", [], PENDING, "ravi").tool_runs[0].failed
+    assert len(tickets_in_tmp.read_text("utf-8").splitlines()) == 4
 
 
 def test_loop_stops_if_claude_never_answers(claude: Callable[..., Any]) -> None:
-    requests = claude(*[completion(calls=(OWNER_CALL,)) for _ in range(MAX_TOOL_ROUNDS + 1)])
+    requests = claude(*[completion(calls=(OWNER_CALL,)) for _ in range(MAX_TOOL_CALLS + 1)])
     with pytest.raises(ToolLoopError, match="kept asking") as caught:
         run_tool_loop("Who owns it?")
-    assert len(requests) == MAX_TOOL_ROUNDS + 1
-    assert len(caught.value.tool_runs) == MAX_TOOL_ROUNDS
+    assert len(requests) == MAX_TOOL_CALLS + 1
+    assert len(caught.value.tool_runs) == MAX_TOOL_CALLS
 
 
 # ---------- tool errors and invented results ----------
@@ -295,16 +424,6 @@ def test_unexpected_exception_is_returned_to_claude(
     assert result.answer == "Sorry, the tool failed."
     assert result.tool_runs[0].failed
     assert "secret" not in caplog.text
-
-
-def test_failed_save_is_returned_to_claude(
-    claude: Callable[..., Any], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setenv("TICKETS_FILE", str(tmp_path))  # a folder, so writing fails
-    requests = claude(completion(calls=(TICKET_CALL,)), completion("It was not saved."))
-    result = run_tool_loop("Yes")
-    assert "could not be saved" in json.loads(requests[1]["messages"][-1]["content"])["error"]
-    assert result.tool_runs[0].failed
 
 
 def test_one_failed_tool_does_not_stop_the_other(claude: Callable[..., Any]) -> None:
@@ -330,16 +449,6 @@ def test_invented_detail_twice_gives_the_fixed_reply(claude: Callable[..., Any])
     assert len(requests) == 2
     assert result.answer == UNRELIABLE_ANSWER
     assert "TKT-" not in str(result.messages)
-
-
-def test_fixed_reply_still_reports_a_saved_ticket(
-    claude: Callable[..., Any], tickets_in_tmp: Path
-) -> None:
-    wrong = completion("It is TKT-12345678.")
-    claude(completion(calls=(TICKET_CALL,)), wrong, wrong)
-    answer = run_tool_loop("Yes").answer
-    assert json.loads(tickets_in_tmp.read_text(encoding="utf-8"))["ticket_id"] in answer
-    assert "TKT-12345678" not in answer
 
 
 def test_claude_may_call_the_tool_after_a_correction(claude: Callable[..., Any]) -> None:
@@ -380,7 +489,7 @@ def test_empty_reply_is_an_error(claude: Callable[..., Any]) -> None:
         run_tool_loop("Who owns it?")
 
 
-def test_failure_after_a_ticket_reports_the_ticket(
+def test_failure_after_a_proposal_creates_nothing(
     monkeypatch: pytest.MonkeyPatch, tickets_in_tmp: Path
 ) -> None:
     call = claude_client.ToolCall("call_0", *TICKET_CALL)
@@ -389,10 +498,10 @@ def test_failure_after_a_ticket_reports_the_ticket(
         tool_loop, "send_messages", MagicMock(side_effect=[reply, ClaudeClientError("secret")])
     )
     with pytest.raises(ToolLoopError) as caught:
-        run_tool_loop("Yes, create it")
-    ticket = json.loads(tickets_in_tmp.read_text(encoding="utf-8"))
-    assert caught.value.tool_runs[0].result == ticket
+        run_tool_loop("Raise a ticket")
+    assert len(caught.value.tool_runs) == 1
     assert "secret" not in str(caught.value)
+    assert not tickets_in_tmp.exists()
 
 
 @pytest.mark.parametrize("text", ["", "   ", "x" * 1001])
@@ -433,7 +542,7 @@ def test_logs_have_no_message_or_arguments(
     with caplog.at_level(logging.DEBUG):
         run_tool_loop("Private question")
     logged = caplog.text + usage_log_in_tmp.read_text(encoding="utf-8")
-    assert "tool=create_ticket" in logged
+    assert "tool=propose_ticket" in logged
     for private in ("Private", "Laptop", "evil"):
         assert private not in logged
     assert len(usage_log_in_tmp.read_text(encoding="utf-8").splitlines()) == 2
