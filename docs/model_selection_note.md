@@ -12,10 +12,11 @@ Why the decision changed:
 - **It meets the Day 8 requirement with context.** In the 20-question structured-output run, every answer passed the `Answer` model on the first try (20/20, no retries, no fallback). See section 1a.
 - **Its answers were accurate and short when given policy context.** All 17 answerable questions cited the expected policy section, and all 3 unanswerable questions abstained with the exact not-found text. Answers were 6–36 words.
 - **Cost.** Haiku is the lower-priced model, and the project's OpenRouter credit ran out during Day 8 testing. Per-token prices were not recorded, so no cost figure is given here.
+- **API access (added 2027-01-02).** This was the main reason for not continuing with Sonnet. No Claude API key was provided, and the OpenRouter limits ran out quickly. The results above show that Haiku was good enough to use instead. See [model_selection_table.md](model_selection_table.md#why-sonnet-is-not-used-api-access-limits).
 - **The Day 6 reason for Sonnet no longer applies.** Sonnet was chosen for shorter answers without context. With context and the 80-word rule, Haiku's answers were already short.
 
 **Limits of this evidence:**
-- Sonnet was not run on the Day 8 questions, so this shows Haiku is good enough, not that it is better than Sonnet.
+- **Known limit: Sonnet not tested with policy text.** It was not run on the Day 8 questions, so this shows Haiku is good enough, not that it is better than Sonnet.
 - Each question ran once, and the context was supplied by hand rather than retrieved.
 - Confirm the choice on the Day 13 golden set once RAG is in place (section 5). Switch back to Sonnet if Haiku's accuracy or citations fall short there.
 

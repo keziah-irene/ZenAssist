@@ -356,10 +356,12 @@ def test_daily_quota_is_not_retried(waits: list[float]) -> None:
     assert client.chat.completions.create.call_count == 1 and waits == []
 
 
-def test_wrapped_error_has_the_details() -> None:
+def test_wrapped_error_has_the_details(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now)  # so the wait is the same on every run
     limited = claude_client.wrap_error("x", rate_limit("Rate limit exceeded", reset_in=40))
     assert limited.status_code == 429 and limited.retryable and not limited.daily_quota
-    assert limited.retry_after is not None and 35 <= limited.retry_after <= 40
+    assert limited.retry_after == pytest.approx(40, abs=0.001)
 
     header = claude_client.wrap_error(
         "x", http_error(openai.RateLimitError, 429, {"retry-after": "7"})

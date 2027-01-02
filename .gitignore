@@ -10,3 +10,7 @@ __pycache__/
 logs/
 data/chroma/
 /tickets.jsonl
+
+# Claude Code: personal settings and the state of the checks hook
+.claude/settings.local.json
+.claude/hooks/.last_checked
