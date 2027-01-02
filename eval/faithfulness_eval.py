@@ -1,6 +1,6 @@
 """Judge whether ZenAssist's answers to the 30 golden questions are faithful to their citations.
 
-    question -> RAG pipeline -> answer -> judge (prompts/judge_faithfulness_v1.txt) -> verdict
+    question -> RAG pipeline -> answer -> judge (prompts/judge_faithfulness_v2.txt) -> verdict
 
 The primary judge is CAPABLE_MODEL. JUDGE_FALLBACK_MODEL (optional) is used only when the
 primary has a temporary provider or rate-limit failure. A verdict that is malformed or
@@ -9,8 +9,9 @@ never counted as faithful or unfaithful.
 
 Progress is saved after every question to docs/faithfulness_results.json (answers, context,
 verdicts) and .md (summary), so running the script again continues where it stopped: saved
-answers and this judge's verdicts are kept. Before verdicts are replaced (another primary
-judge, --rejudge or --regenerate), the old files are copied to docs/faithfulness_backups/.
+answers and verdicts from this judge and prompt are kept. Before verdicts are replaced (another
+primary judge or judge prompt, --rejudge or --regenerate), the old files are copied to
+docs/faithfulness_backups/. The evidence for prompt v2 is in docs/judge_v2_comparison.md.
 
 Requests are sent one at a time, in batches of 5 questions. The run stops when no request can
 succeed: daily free quota or credits used up, API key rejected, or no connection. Exit code 1
@@ -61,7 +62,8 @@ from claude_client import ClaudeClientError, ModelResponse, ask_model, backoff_d
 
 logger = logging.getLogger(__name__)
 
-PROMPT_PATH = ROOT / "prompts" / "judge_faithfulness_v1.txt"
+PROMPT_PATH = ROOT / "prompts" / "judge_faithfulness_v2.txt"
+FIRST_PROMPT = "judge_faithfulness_v1.txt"  # used for verdicts saved without a prompt name
 JSON_PATH = ROOT / "docs" / "faithfulness_results.json"
 REPORT_PATH = ROOT / "docs" / "faithfulness_results.md"
 BACKUP_FOLDER = "faithfulness_backups"  # next to the results
@@ -118,6 +120,7 @@ class Record(BaseModel):
     verdict: Verdict | None = None
     judged_by: str = ""  # judge model that gave the verdict
     primary_judge: str = ""  # primary judge of that run; differs from judged_by for a fallback
+    judge_prompt: str = ""  # prompt file of the verdict; empty in results saved before v2
     error: str | None = None
 
     @computed_field  # type: ignore[prop-decorator]
@@ -361,18 +364,22 @@ def load_records(
 ) -> tuple[list[Record], bool]:
     """Saved records, which must cover exactly these questions. Answers are always kept.
 
-    Verdicts are kept if `keep_judge` was the primary judge of their run (so its fallback's
-    verdicts are kept too), and removed otherwise. Also returns whether any were removed.
+    Verdicts are kept if they were made with the current judge prompt and `keep_judge` was the
+    primary judge of their run (so its fallback's verdicts are kept too), and removed otherwise.
+    Also returns whether any were removed.
     """
     records = [Record.model_validate(item) for item in json.loads(path.read_text("utf-8"))]
     if [(r.question_id, r.question) for r in records] != [(q.id, q.question) for q in questions]:
         raise ValueError(f"{path} does not match the golden questions")
     cleared = {
-        "claim_check": "", "verdict": None, "judged_by": "", "primary_judge": "", "error": None
+        "claim_check": "", "verdict": None, "judged_by": "", "primary_judge": "",
+        "judge_prompt": "", "error": None,
     }
     kept = [
         r
-        if r.verdict is None or (r.primary_judge or r.judged_by) == keep_judge
+        if r.verdict is None
+        or (r.primary_judge or r.judged_by, r.judge_prompt or FIRST_PROMPT)
+        == (keep_judge, PROMPT_PATH.name)
         else r.model_copy(update=cleared)
         for r in records
     ]
@@ -431,7 +438,12 @@ def evaluate(
                 records[index] = answer_record(records[index], run)
                 store.save(records, run)
             if run.stop_reason is None:
-                records[index] = judge_record(records[index], template, run)
+                judged_record = judge_record(records[index], template, run)
+                if judged_record.verdict:
+                    judged_record = judged_record.model_copy(
+                        update={"judge_prompt": PROMPT_PATH.name}
+                    )
+                records[index] = judged_record
                 store.save(records, run)
         if run.stop_reason:
             break

@@ -37,7 +37,7 @@ Set `RETRIEVER` in the environment or `.env` and restart the app. An unknown val
 ## Limits
 
 - One question is worth about 7 points, so 14 and 13 are close.
-- The questions, their expected chunks and the rewriting rules were written by AI and need a human check.
+- The questions and their expected chunks were written by AI and checked by Keziah Irene, 2027-01-01. The rewriting rules were also written by AI and still need a human check.
 - Only retrieval was compared; the variants' final answers from Claude were not.
 
 ## When to decide again

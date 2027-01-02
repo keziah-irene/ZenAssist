@@ -27,6 +27,8 @@ Fix 2 is compared with fix 1 already in place, so each fix is measured alone. Sc
 
 The 'give the rule' check and the Q7 repeats were added after a partial run showed that the first scope check also passes a plain 'not found'. No scope question had been answered with the new prompt at that point.
 
+**Q7 decision, 2027-01-01:** an answer is now accepted if it gives the approval rule and says that the policy does not specify international flights, even if it starts with "Yes, for domestic flights". The rule for accepting Q7 changed; the model did not improve. The Q7 scores and checks in this report still use the original, stricter rule. See `docs/failure_analysis.md`.
+
 ## Answers
 
 | ID | Group | Question | Setup | Answer | Check |

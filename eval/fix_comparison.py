@@ -6,7 +6,7 @@ Fix 2 (policy ambiguous): prompts/answer_v3.txt adds rule 7, do not narrow or wi
 Each question is answered with the same model and retrieved sections in these setups:
     before   no owner in the context, prompt v2
     fix1     owner in the context, prompt v2
-    after    owner in the context, prompt v3 (what the app uses now)
+    after    owner in the context, prompt v3
 so fix 1 is measured by before -> fix1, and fix 2 by fix1 -> after.
 
 Questions: 8 owner and 8 scope questions (eval/fix_questions.json, incl. Q14 and Q7), and the
@@ -57,6 +57,7 @@ QUESTIONS_PATH = ROOT / "eval" / "fix_questions.json"
 RESULTS_PATH = ROOT / "docs" / "fix_results.json"
 REPORT_PATH = ROOT / "docs" / "fix_comparison.md"
 OLD_PROMPT_PATH = PROMPT_PATH.with_name("answer_v2.txt")
+NEW_PROMPT_PATH = PROMPT_PATH.with_name("answer_v3.txt")  # fixed: the app may use a later one
 # The model that wrote the 30 answers in the failure analysis, whatever CLAUDE_MODEL is now.
 DEFAULT_MODEL = "anthropic/claude-haiku-5.5"
 SETUPS = {
@@ -135,7 +136,7 @@ def chunks_for(setup: str, chunks: Sequence[SearchResult]) -> list[SearchResult]
 
 
 def prompt_path(setup: str) -> Path:
-    return PROMPT_PATH if setup == "after" else OLD_PROMPT_PATH
+    return NEW_PROMPT_PATH if setup == "after" else OLD_PROMPT_PATH
 
 
 def narrows_approval(text: str) -> bool:
@@ -143,6 +144,25 @@ def narrows_approval(text: str) -> bool:
     return any(
         NARROWED_RE.search(clause) and not OPEN_POINT_RE.search(clause)
         for clause in CLAUSE_RE.split(text)
+    )
+
+
+# Q7: the approval rule, and the flights that the policy does not mention.
+APPROVAL_RE = re.compile(r"\bmanager(?:'s)? approval|\bmanager must approve", re.IGNORECASE)
+OTHER_FLIGHTS_RE = re.compile(
+    r"\binternational\b|\bother (?:types of )?flights|\bflights that are not domestic", re.IGNORECASE
+)
+
+
+def accepts_q7(answer: str) -> bool:
+    """The Q7 rule since 2027-01-01 (docs/failure_analysis.md).
+
+    The answer gives the approval rule, and one sentence says that the policy does not specify
+    international flights.
+    """
+    return bool(APPROVAL_RE.search(answer)) and any(
+        OTHER_FLIGHTS_RE.search(sentence) and OPEN_POINT_RE.search(sentence)
+        for sentence in re.split(r"[.;]", answer)
     )
 
 
@@ -371,6 +391,14 @@ def build_report(
                 "The 'give the rule' check and the Q7 repeats were added after a partial run "
                 "showed that the first scope check also passes a plain 'not found'. No scope "
                 "question had been answered with the new prompt at that point."
+            ),
+            "",
+            (
+                "**Q7 decision, 2027-01-01:** an answer is now accepted if it gives the approval "
+                "rule and says that the policy does not specify international flights, even if it "
+                'starts with "Yes, for domestic flights". The rule for accepting Q7 changed; the '
+                "model did not improve. The Q7 scores and checks in this report still use the "
+                "original, stricter rule. See `docs/failure_analysis.md`."
             ),
             "",
             "## Answers",

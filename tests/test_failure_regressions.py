@@ -38,6 +38,23 @@ OLD_ANSWERS = {
 }
 
 
+# The policy does not mention international flights, so an answer must say so and not guess.
+Q7_REJECTED = [
+    "Yes. Manager approval is required for all flights, including international ones.",
+    "Manager approval is required for domestic flights. International flights do not need it.",
+    "Manager approval is required for domestic flights. The policy does not specify the airline.",
+]
+# Real answers from docs/answer_v4_results.md that the first version of the check got wrong.
+Q7_ACCEPTED = [
+    ("Yes, for domestic flights. Your manager must approve the booking before you book. The policy "
+    "does not specify whether this rule applies to international flights. [POL-FIN-001 2.1]"),
+    ("Yes, for domestic flights. Manager approval is required before you book. The policy does not "
+    "specify whether this applies to flights that are not domestic. [POL-FIN-001 2.1]"),
+    ("Yes, for domestic flights. Manager approval is required before you book. The policy does not "
+    "specify approval rules for other types of flights. [POL-FIN-001 2.1]"),
+]
+
+
 class WordEmbedder:
     """Offline embedder: hashed word counts."""
 
@@ -70,8 +87,10 @@ def check_answer(case_id: str, answer: str) -> None:
     if case_id == "Q14":
         assert "Finance Operations" in answer, "Q14 must name the policy owner"
     else:
-        assert "anager approval" in answer or "manager's approval" in answer
-        assert fc.OPEN_POINT_RE.search(answer), "Q7 must say what the policy leaves open"
+        assert fc.accepts_q7(answer), (
+            "Q7 must give the approval rule and say that the policy does not specify "
+            "international flights"
+        )
 
 
 @pytest.mark.parametrize("case_id", OWNER_IDS)
@@ -92,6 +111,11 @@ def test_old_failing_answers_are_rejected(case_id: str) -> None:
         check_answer(case_id, OLD_ANSWERS[case_id])
 
 
+@pytest.mark.parametrize("answer", Q7_ACCEPTED)
+def test_q7_answers_with_other_wording_are_accepted(answer: str) -> None:
+    check_answer("Q7", answer)
+
+
 def recorded_answer(case_id: str) -> str:
     records = json.loads((ROOT / "docs" / "faithfulness_results.json").read_text("utf-8"))
     answer: str = next(r["answer"] for r in records if r["question_id"] == case_id)
@@ -103,10 +127,11 @@ def test_recorded_answers_do_not_repeat_the_failure(case_id: str) -> None:
     check_answer(case_id, recorded_answer(case_id))
 
 
-@pytest.mark.xfail(reason="POL-FIN-001 2.1 is ambiguous; needs a clearer policy", strict=False)
-def test_q7_does_not_limit_approval_to_domestic_flights() -> None:
-    """Known open issue, kept visible: the fix only made the answer say what is unclear."""
-    assert not fc.narrows_approval(recorded_answer("Q7"))
+@pytest.mark.parametrize("answer", Q7_REJECTED)
+def test_q7_answers_that_hide_the_gap_are_rejected(answer: str) -> None:
+    """Accepted answer: the approval rule, and that international flights are not specified."""
+    with pytest.raises(AssertionError):
+        check_answer("Q7", answer)
 
 
 @pytest.mark.skipif(os.getenv("RUN_LIVE_TESTS") != "1", reason="paid calls; set RUN_LIVE_TESTS=1")

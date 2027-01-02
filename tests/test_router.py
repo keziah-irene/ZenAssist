@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -153,7 +154,7 @@ def test_allow_list_covers_every_intent() -> None:
 def test_only_allowed_tools_run(
     steps: dict[str, MagicMock], tickets_in_tmp: Path, intent: Intent, tool: str
 ) -> None:
-    arguments = {
+    arguments: dict[str, dict[str, Any]] = {
         OWNER_TOOL: {"doc_id": "POL-HR-001"},
         TICKET_TOOL: {"pending": PENDING, "reply": "yes", "user_id": "asha"},
     }

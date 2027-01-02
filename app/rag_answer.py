@@ -45,6 +45,10 @@ logger = logging.getLogger(__name__)
 # again (experiments/day11_threshold_selection.py) if the policies or embedding model change.
 MIN_RETRIEVAL_SCORE = 0.55
 
+# More than the client default of 500. Answers are short, but the model sometimes uses 250 or
+# more extra output tokens, which can cut off the JSON and cost a second call.
+ANSWER_MAX_TOKENS = 1000
+
 # Rule 2 must stay the abstain rule: the shared retry message refers to it by number.
 OUTPUT_PROMPT_TEMPLATE = """The user message contains your rules, the policy context and the question. Follow those rules, but return your reply as JSON:
 
@@ -167,7 +171,11 @@ def generate_answer(
         )
         return fallback_answer()
     answer = request_validated_answer(
-        prompt, build_output_prompt(), partial(answer_from_response, chunks=chunks), question_id
+        prompt,
+        build_output_prompt(),
+        partial(answer_from_response, chunks=chunks),
+        question_id,
+        max_tokens=ANSWER_MAX_TOKENS,
     )
     logger.info(
         "Answer ready. question_id=%s abstained=%s confidence=%s citations=%d chunks=%d "

@@ -6,7 +6,7 @@ ZenAssist's answers are checked for faithfulness by another language model. **Th
 
 | Limitation | What we saw |
 |---|---|
-| Rejects correct answers | Q9 was judged unfaithful, partly because the policy does not say that Dubai is outside India. A person checked the answer and found it faithful |
+| Rejects correct answers | Q9 was judged unfaithful, partly because the policy does not say that Dubai is outside India. A person checked the answer and found it faithful. Judge prompt v2 accepted it, but this may be partly chance |
 | Not consistent | The same judge accepted "applies to Dubai too" in the earlier Q9 answer. It accepted "the policy does not say ..." for Q7 but rejected a similar statement for Q9 |
 | Faithful does not mean correct | Q14 answered "not found" when the expected answer was Finance Operations, and was judged faithful, because "not found" makes no claims |
 | Does not check retrieval | It sees only the retrieved sections, so it cannot tell that a needed section or fact is missing |
